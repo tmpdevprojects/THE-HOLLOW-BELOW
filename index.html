@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>THE HOLLOW BELOW</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="fx-grain" class="fx"></div>
+  <div id="fx-vignette" class="fx"></div>
+  <div id="fx-damage" class="fx"></div>
+  <div id="fx-glitch" class="fx"></div>
+  <div id="letterbox" class="fx"><div class="bar top"></div><div class="bar bottom"></div></div>
+  <div id="fade" class="fx"></div>
+  <div id="loading">
+    <div class="load-inner">
+      <div class="load-title">THE HOLLOW BELOW</div>
+      <div class="load-line"><span id="load-bar"></span></div>
+      <div id="load-text">Descending…</div>
+    </div>
+  </div>
+
+  <!-- ================= HUD ================= -->
+  <div id="hud" class="hidden">
+    <div id="hud-objective">
+      <div class="hud-label">CURRENT OBJECTIVE</div>
+      <div id="objective-text">—</div>
+    </div>
+    <div id="compass">
+      <div class="compass-window"><div id="compass-track"></div></div>
+      <div id="compass-marker"></div>
+    </div>
+    <div id="crosshair"></div>
+    <div id="hover-reticle"></div>
+    <div id="interaction-prompt" class="hidden"><span class="key">E</span><span id="interaction-text">Interact</span></div>
+    <div id="hud-left">
+      <div class="meter-row"><span class="meter-label">VITALS</span><div class="meter"><div id="health-fill" class="fill health"></div></div><span id="health-num">100</span></div>
+      <div class="meter-row"><span class="meter-label">BREATH</span><div class="meter"><div id="stamina-fill" class="fill stamina"></div></div><span id="stamina-num">100</span></div>
+      <div class="status-row">
+        <span id="flashlight-status" class="status-chip">FLASHLIGHT <b>ON</b></span>
+        <span id="battery-status" class="status-chip">CELL <b>100%</b></span>
+        <span id="stance-status" class="status-chip">STANDING</span>
+      </div>
+    </div>
+    <div id="hud-right">
+      <div class="hint-line"><span class="key">TAB</span> Inventory</div>
+      <div class="hint-line"><span class="key">J</span> Journal</div>
+      <div class="hint-line"><span class="key">F</span> Flashlight</div>
+    </div>
+    <div id="detection"><div class="detection-eye"></div><span>IT SEES YOU</span></div>
+    <div id="notifications"></div>
+    <div id="area-title"><div class="area-kicker">BLACKRIDGE VALLEY</div><div class="area-name">—</div></div>
+  </div>
+
+  <div id="subtitles" class="hidden"><div id="subtitle-speaker"></div><div id="subtitle-text"></div></div>
+  <div id="cinematic-title" class="hidden"><div class="cine-kicker"></div><div class="cine-main"></div><div class="cine-rule"></div><div class="cine-sub"></div></div>
+  <div id="toast" class="hidden"></div>
+
+  <!-- ================= TITLE ================= -->
+  <div id="title-screen">
+    <div class="title-top">
+      <span class="studio">HALCYON / NINE</span>
+      <span class="build">BUILD 1.0.4 — PC</span>
+    </div>
+    <div class="title-content">
+      <div class="title-logo">
+        <div class="title-overline">A PSYCHOLOGICAL HORROR STORY</div>
+        <h1>THE<br>HOLLOW<br><span>BELOW</span></h1>
+        <div class="title-rule"></div>
+        <div class="title-tag">“Don’t go below.”</div>
+      </div>
+      <nav id="menu-main" class="menu">
+        <button data-action="new" class="menu-btn primary"><span class="idx">01</span>New Game</button>
+        <button data-action="continue" class="menu-btn" id="btn-continue"><span class="idx">02</span>Continue</button>
+        <button data-action="load" class="menu-btn"><span class="idx">03</span>Load Game</button>
+        <button data-action="settings" class="menu-btn"><span class="idx">04</span>Settings</button>
+        <button data-action="credits" class="menu-btn"><span class="idx">05</span>Credits</button>
+        <button data-action="quit" class="menu-btn"><span class="idx">06</span>Quit</button>
+      </nav>
+    </div>
+    <div class="title-bottom">
+      <span>BLACKRIDGE VALLEY — 2003 / 2026</span>
+      <span class="content-warning">Contains violence, psychological horror and flashing imagery.</span>
+      <span>HEADPHONES RECOMMENDED</span>
+    </div>
+  </div>
+
+  <!-- ================= GENERIC MODAL ================= -->
+  <div id="modal-root" class="overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div id="modal-panel" class="modal-panel">
+      <button class="modal-close" data-close="modal">✕</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <!-- ================= INVENTORY ================= -->
+  <div id="inventory-modal" class="overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="full-panel">
+      <header class="panel-head">
+        <div><div class="panel-kicker">DANIEL MERCER</div><h2>Field Inventory</h2></div>
+        <div class="panel-meta"><span id="inv-count">0 / 12</span><span class="divider"></span><span>WEIGHT <b id="inv-weight">0.0</b> KG</span></div>
+        <button class="panel-close" data-close="inventory">✕</button>
+      </header>
+      <div class="inventory-layout">
+        <div class="inv-grid-wrap">
+          <div id="inv-grid" class="inv-grid"></div>
+          <div class="inv-tabs">
+            <button class="tab-btn active" data-invtab="items">Carried</button>
+            <button class="tab-btn" data-invtab="keys">Keys &amp; Access</button>
+            <button class="tab-btn" data-invtab="evidence">Evidence</button>
+          </div>
+        </div>
+        <aside class="inv-detail">
+          <div id="inv-icon" class="inv-detail-icon"></div>
+          <div id="inv-name" class="inv-detail-name">Select an item</div>
+          <div id="inv-type" class="inv-detail-type">—</div>
+          <div id="inv-desc" class="inv-detail-desc">Objects you carry determine what you can do. Keys and access cards are kept in a separate pouch.</div>
+          <div class="inv-actions">
+            <button id="inv-use" class="btn small" disabled>Use</button>
+            <button id="inv-inspect" class="btn small" disabled>Inspect</button>
+            <button id="inv-combine" class="btn small" disabled>Combine</button>
+          </div>
+          <div id="inv-combine-hint" class="tiny">Select an item, then Combine with a compatible object.</div>
+        </aside>
+      </div>
+      <footer class="panel-foot"><span>Objects persist in your inventory. Consumables are used deliberately.</span><span><span class="key">TAB</span> Close</span></footer>
+    </div>
+  </div>
+
+  <!-- ================= JOURNAL ================= -->
+  <div id="journal-modal" class="overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="full-panel journal-panel">
+      <header class="panel-head">
+        <div><div class="panel-kicker">CASE FILE — BLACKRIDGE VALLEY</div><h2>Journal</h2></div>
+        <div class="panel-meta"><span id="journal-date">OCTOBER 17, 2026</span><span class="divider"></span><span id="journal-time">00:00</span></div>
+        <button class="panel-close" data-close="journal">✕</button>
+      </header>
+      <div class="journal-layout">
+        <nav class="journal-nav">
+          <button class="jtab active" data-jtab="objectives">Objectives <span id="obj-badge" class="badge">0</span></button>
+          <button class="jtab" data-jtab="evidence">Evidence <span id="ev-badge" class="badge">0</span></button>
+          <button class="jtab" data-jtab="recordings">Recordings <span id="rec-badge" class="badge">0</span></button>
+          <button class="jtab" data-jtab="map">Map</button>
+          <div class="journal-quote">“The valley remembers what the records forgot.”</div>
+        </nav>
+        <section id="journal-content" class="journal-content"></section>
+      </div>
+      <footer class="panel-foot"><span id="journal-progress">0 / 0 objectives</span><span><span class="key">J</span> Close</span></footer>
+    </div>
+  </div>
+
+  <!-- ================= READER ================= -->
+  <div id="reader-modal" class="overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="reader-paper">
+      <button class="reader-close" data-close="reader">✕</button>
+      <div id="reader-head">
+        <div id="reader-type" class="reader-type">DOCUMENT</div>
+        <h2 id="reader-title">—</h2>
+        <div id="reader-meta">—</div>
+      </div>
+      <div id="reader-body" class="reader-body"></div>
+      <div id="reader-foot" class="reader-foot">—</div>
+    </div>
+  </div>
+
+  <!-- ================= PUZZLE ================= -->
+  <div id="puzzle-modal" class="overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="puzzle-panel">
+      <header class="puzzle-head">
+        <div><div class="panel-kicker" id="puzzle-kicker">SYSTEM ACCESS</div><h2 id="puzzle-title">—</h2></div>
+        <button class="panel-close" data-close="puzzle">✕</button>
+      </header>
+      <div id="puzzle-desc" class="puzzle-desc"></div>
+      <div id="puzzle-stage" class="puzzle-stage"></div>
+      <div class="puzzle-clue">
+        <div class="clue-label">OBSERVED CLUE</div>
+        <div id="puzzle-clue">—</div>
+      </div>
+      <footer class="puzzle-foot"><span id="puzzle-feedback">Input required.</span><span><span class="key">ESC</span> Step away</span></footer>
+    </div>
+  </div>
+
+  <!-- ================= SETTINGS ================= -->
+  <div id="settings-modal" class="overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="settings-panel">
+      <header class="panel-head">
+        <div><div class="panel-kicker">SYSTEM</div><h2>Settings</h2></div>
+        <button class="panel-close" data-close="settings">✕</button>
+      </header>
+      <div class="settings-layout">
+        <nav class="settings-nav">
+          <button class="stab active" data-stab="graphics">Graphics</button>
+          <button class="stab" data-stab="audio">Audio</button>
+          <button class="stab" data-stab="controls">Controls</button>
+          <button class="stab" data-stab="game">Gameplay</button>
+        </nav>
+        <div id="settings-content" class="settings-content"></div>
+      </div>
+      <footer class="panel-foot"><span>Settings are saved automatically.</span><button id="settings-reset" class="btn tiny">Restore Defaults</button></footer>
+    </div>
+  </div>
+
+  <!-- ================= SAVE SLOTS ================= -->
+  <div id="slots-modal" class="overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="slots-panel">
+      <header class="panel-head">
+        <div><div class="panel-kicker" id="slots-kicker">SAVE</div><h2 id="slots-title">Select a Slot</h2></div>
+        <button class="panel-close" data-close="slots">✕</button>
+      </header>
+      <div id="slots-list" class="slots-list"></div>
+      <footer class="panel-foot"><span>Progress is also saved automatically at major thresholds.</span><span id="slots-note">—</span></footer>
+    </div>
+  </div>
+
+  <!-- ================= PAUSE ================= -->
+  <div id="pause-modal" class="overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="pause-panel">
+      <div class="panel-kicker">THE HOLLOW BELOW</div>
+      <h2>Paused</h2>
+      <div class="pause-actions">
+        <button class="menu-btn primary" data-pause="resume"><span class="idx">01</span>Resume</button>
+        <button class="menu-btn" data-pause="save"><span class="idx">02</span>Save Game</button>
+        <button class="menu-btn" data-pause="load"><span class="idx">03</span>Load Game</button>
+        <button class="menu-btn" data-pause="settings"><span class="idx">04</span>Settings</button>
+        <button class="menu-btn" data-pause="controls"><span class="idx">05</span>Controls</button>
+        <button class="menu-btn danger" data-pause="menu"><span class="idx">06</span>Abandon Session</button>
+      </div>
+      <div class="pause-stats" id="pause-stats">—</div>
+    </div>
+  </div>
+
+  <!-- ================= DEATH ================= -->
+  <div id="death-screen" class="overlay hidden">
+    <div class="death-inner">
+      <div class="death-kicker">THE VALLEY REMEMBERS</div>
+      <h1>You were<br><em>forgotten.</em></h1>
+      <div class="death-rule"></div>
+      <p id="death-line">The Presence found you before you found the truth.</p>
+      <div class="death-actions">
+        <button class="menu-btn primary" data-death="retry"><span class="idx">01</span>Return to Last Checkpoint</button>
+        <button class="menu-btn" data-death="load"><span class="idx">02</span>Load Game</button>
+        <button class="menu-btn" data-death="menu"><span class="idx">03</span>Main Menu</button>
+      </div>
+      <div class="death-hint">Tip: crouch, break line of sight, and close doors. The Presence is drawn to light and noise.</div>
+    </div>
+  </div>
+
+  <!-- ================= ENDING ================= -->
+  <div id="ending-screen" class="overlay hidden">
+    <div class="ending-bg"></div>
+    <div class="ending-inner">
+      <div class="ending-kicker" id="ending-kicker">ENDING I</div>
+      <h1 id="ending-title">The Hollow Sleeps</h1>
+      <div class="ending-rule"></div>
+      <p id="ending-text">—</p>
+      <div id="ending-epilogue" class="ending-epilogue">—</div>
+      <div id="ending-stats" class="ending-stats">—</div>
+      <div class="ending-actions">
+        <button class="menu-btn primary" data-ending="menu"><span class="idx">01</span>Return to Main Menu</button>
+        <button class="menu-btn" data-ending="credits"><span class="idx">02</span>Credits</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRM ================= -->
+  <div id="confirm-modal" class="overlay hidden">
+    <div class="modal-backdrop"></div>
+    <div class="confirm-panel">
+      <h2 id="confirm-title">Are you sure?</h2>
+      <p id="confirm-text">—</p>
+      <div class="confirm-actions">
+        <button id="confirm-yes" class="btn danger">Confirm</button>
+        <button id="confirm-no" class="btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="cinematic-bars" class="hidden"><div class="cine-bar top"></div><div class="cine-bar bottom"></div></div>
+  <div id="subtitle-cinematic" class="hidden"><div class="speaker"></div><div class="text"></div></div>
+</div>
+<script src="dist/game.js"></script>
+</body>
+</html>
