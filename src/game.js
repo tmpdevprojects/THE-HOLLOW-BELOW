@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   ITEMS, COMBINES, DOCUMENTS, RECORDINGS, PUZZLES, OBJECTIVES, OBJECTIVE_MAP, MAIN_MISSIONS,
   CINEMATICS, RAY_DIALOGUE, CHOICES, ENDINGS, AREA_NAMES
@@ -111,6 +112,8 @@ export class Game {
     this._menuLight = null;
     this._areaSerial = 0;
     this._audioInitStarted = false;
+    this.vehicleModel = null;
+    this._vehiclePromise = null;
     this.lastBuildError = null;
     // input callbacks installed by main.js (safe no-ops for headless use)
     this.requestLock = () => {};
@@ -137,6 +140,7 @@ export class Game {
       await this.audio.init((p) => this.ui.setLoading(0.04 + p * 0.86, `Loading audio — ${Math.round(p * 100)}%`));
     } catch (e) { console.warn('Audio unavailable', e); }
     try { this.audio.setVolumes(this._volumes()); } catch (e) {}
+    this._preloadVehicleModel();
     this.ui.setLoading(0.96, 'Entering Blackridge Valley…');
     this.enterMenu();
     setTimeout(() => {
@@ -349,6 +353,70 @@ export class Game {
   updateRainVisual(dt) { if (this.rain) this.updateRain(dt); }
 
   // ========================================================================== world lifecycle
+  _preloadVehicleModel() {
+    if (this.vehicleModel) return Promise.resolve(this.vehicleModel);
+    if (this._vehiclePromise) return this._vehiclePromise;
+    const loader = new GLTFLoader();
+    const url = new URL('assets/models/1990s-family-sedan.glb', document.baseURI).href;
+    this._vehiclePromise = loader.loadAsync(url).then(gltf => {
+      this.vehicleModel = gltf.scene;
+      this.vehicleModel.updateMatrixWorld(true);
+      return this.vehicleModel;
+    }).catch(error => {
+      console.warn('Vehicle model unavailable; world geometry and play remain available.', error);
+      this._vehiclePromise = null;
+      return null;
+    });
+    return this._vehiclePromise;
+  }
+
+  _mountVehicleModels(W, vehicles = []) {
+    if (!vehicles.length) return;
+    if (!this.vehicleModel) {
+      this._preloadVehicleModel().then(() => {
+        if (this.vehicleModel && this.world === W) this._mountVehicleModels(W, vehicles);
+      });
+      return;
+    }
+    const bounds = new THREE.Box3().setFromObject(this.vehicleModel);
+    const size = bounds.getSize(new THREE.Vector3());
+    const center = bounds.getCenter(new THREE.Vector3());
+    const scale = Math.min(4.15 / Math.max(size.z, 0.01), 1.9 / Math.max(size.x, 0.01));
+    for (const cfg of vehicles) {
+      const root = new THREE.Group();
+      root.name = `vehicle-${cfg.puzzle || cfg.opening || 'town-car'}`;
+      root.position.set(cfg.x, 0, cfg.z);
+      root.rotation.y = cfg.yaw || 0;
+      const car = this.vehicleModel.clone(true);
+      car.scale.setScalar(scale);
+      car.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+      car.traverse(object => {
+        if (!object.isMesh) return;
+        object.castShadow = true; object.receiveShadow = true;
+        const tint = cfg.color || 0xffffff;
+        const adjust = material => {
+          const m = material.clone();
+          if (m.color && tint !== 0xffffff) m.color.lerp(new THREE.Color(tint), 0.11);
+          return m;
+        };
+        object.material = Array.isArray(object.material) ? object.material.map(adjust) : adjust(object.material);
+      });
+      root.add(car);
+      if (cfg.headlights) {
+        for (const side of [-1, 1]) {
+          const target = new THREE.Object3D();
+          target.position.set(side * 0.55, 0.12, 11.5);
+          const lamp = new THREE.SpotLight(0xffdca7, 32, 30, Math.PI / 7, 0.72, 1.25);
+          lamp.position.set(side * 0.39, 0.52, 1.66); lamp.target = target;
+          root.add(lamp, target);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe4b2 }));
+          bulb.position.copy(lamp.position); root.add(bulb);
+        }
+      }
+      W.group.add(root);
+    }
+  }
+
   disposeWorld() {
     if (this.presence) { try { this.presence.dispose(); } catch (e) {} this.presence = null; }
     if (this.world) {
@@ -374,6 +442,7 @@ export class Game {
     try { res = def.build(W, this) || {}; } catch (e) { console.error('Failed to build area', areaId, e); this.lastBuildError = e; }
     try { W.finalize(); } catch (e) { console.error('World finalize failed', e); this.lastBuildError = e; }
     this.scene.add(W.group);
+    this._mountVehicleModels(W, def.vehicles || []);
     const env = W.env = { ...(W.env || {}), ...(def.env || {}) };
     this.scene.background = new THREE.Color(env.sky ?? 0x050708);
     this.scene.fog = new THREE.FogExp2(env.fog ?? 0x050708, env.fogDensity ?? 0.03);
@@ -409,6 +478,7 @@ export class Game {
     if (!(spState.health > 0)) spState.health = 100;
     this.player.reset({ x: spState.x, z: spState.z, yaw: spState.yaw, pitch: spState.pitch });
     this.player.pos.x = spState.x; this.player.pos.z = spState.z;
+    if (sp.vehicle) this.player.enterVehicle(sp.vehicle);
 
     this.ui.setHudVisible(true);
     this.ui.setPrompt(''); this.ui.setDetection(false); this._detState = '';
@@ -465,14 +535,25 @@ export class Game {
       this.cine = null; this._pendingCine = null; this._rayBusy = false;
       this.disposeWorld(); this.clearExtras();
       this.state = createState('forest'); this.stats = this.state.stats;
-      this.scene.background = new THREE.Color(0x020303);
-      this.scene.fog = new THREE.FogExp2(0x020303, 0.25);
+      this.loadArea('forest', { fresh: true, player: {
+        x: 0.36, z: 27.2, yaw: 0, pitch: 0,
+        vehicle: { x: 0.36, z: 27.2, yaw: 0, eye: 1.12, exitX: -1.9, exitZ: 27.2, exitYaw: 0 }
+      } });
+      this.mode = 'playing';
+      this.ui.setHudVisible(false);
+      this.ui.setPrompt('');
       const f = this.ui.el.fade;
       if (f) { f.style.transitionDuration = '0ms'; f.classList.remove('on'); }
       this._busy = false;
       this._runCinematic('intro', CINEMATICS.intro.lines, CINEMATICS.intro.titles || [], () => {
-        this.transitionTo('forest', { fresh: true, fromIntro: true });
-      }, { worldless: true, mark: 'intro', tail: 0.9 });
+        this.ui.setHudVisible(true);
+        this.ui.areaTitle(this.areaDef.kicker, this.areaDef.name);
+        this.state.lastCheckpoint = { area: 'forest', x: -1.9, z: 27.2, yaw: 0 };
+        this.emitEvent('area:forest');
+        this.updateObjectiveHud();
+        this.ui.fadeIn(650);
+        this.requestLock();
+      }, { worldless: false, mark: 'intro', tail: 0.9 });
     } catch (e) {
       console.error('newGame failed', e);
       this._busy = false;
@@ -574,11 +655,12 @@ export class Game {
   snapshotState() {
     const p = this.player, sp = this.state.player;
     if (p) {
-      const hx = p.hiding ? (p.returnX ?? p.pos.x) : p.pos.x;
-      const hz = p.hiding ? (p.returnZ ?? p.pos.z) : p.pos.z;
+      const hx = p.inVehicle ? p.vehicleExit?.x ?? p.pos.x : p.hiding ? (p.returnX ?? p.pos.x) : p.pos.x;
+      const hz = p.inVehicle ? p.vehicleExit?.z ?? p.pos.z : p.hiding ? (p.returnZ ?? p.pos.z) : p.pos.z;
       sp.x = Math.round(hx * 1000) / 1000; sp.z = Math.round(hz * 1000) / 1000;
-      sp.yaw = Math.round((p.yaw || 0) * 10000) / 10000; sp.pitch = Math.round((p.pitch || 0) * 10000) / 10000;
-      sp.flashlightOn = !!(p.flashOn && p.hasFlashlight());
+      sp.yaw = Math.round(((p.inVehicle ? p.vehicleExit?.yaw : p.yaw) || 0) * 10000) / 10000;
+      sp.pitch = p.inVehicle ? 0 : Math.round((p.pitch || 0) * 10000) / 10000;
+      sp.flashlightOn = p.inVehicle ? !!sp.flashlightOn : !!(p.flashOn && p.hasFlashlight());
     }
     this.state.version = 1;
     this.state.playtime = Math.round((this.state.playtime || 0) * 100) / 100;
@@ -1031,6 +1113,7 @@ export class Game {
   onInteract() {
     if (this.mode !== 'playing' || this.ui.anyOpen() || this.puzzleUI.active || this.transitioning) return;
     const p = this.player;
+    if (p.inVehicle) { p.exitVehicle(); return; }
     if (p.hiding) { p.exitHide(); return; }
     const t = p.raycastTarget(this.world);
     if (!t) return;

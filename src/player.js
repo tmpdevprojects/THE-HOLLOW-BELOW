@@ -28,6 +28,11 @@ export class Player {
     this.inWater = false;
     this.lastStepSurface = 'concrete';
     this.noisePulse = 0;
+    this.inVehicle = false;
+    this.vehicleExit = null;
+    this.cockpit = this._makeCockpit();
+    this.cockpit.visible = false;
+    camera.add(this.cockpit);
 
     // flashlight rig
     this.spot = new THREE.SpotLight(0xffe4bd, 0, 32, 0.56, 0.62, 1.25);
@@ -50,6 +55,48 @@ export class Player {
     this.flicker = 0;
   }
 
+  _makeCockpit() {
+    const group = new THREE.Group();
+    group.name = 'opening-car-cockpit';
+    const trim = new THREE.MeshStandardMaterial({ color: 0x121514, roughness: 0.82, metalness: 0.12 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x090c0c, roughness: 0.94 });
+    const glass = new THREE.MeshBasicMaterial({ color: 0x91aab3, transparent: true, opacity: 0.085, depthWrite: false, side: THREE.DoubleSide });
+    const box = (w, h, d, mat, x, y, z, rz = 0) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z); mesh.rotation.z = rz; mesh.renderOrder = 4; group.add(mesh);
+      return mesh;
+    };
+    box(1.92, 0.32, 0.52, trim, 0, -0.48, -0.78);
+    box(1.52, 0.08, 0.34, rubber, 0, -0.275, -0.88);
+    // Windshield surround and lightly rain-streaked glass sit below the view centre.
+    box(0.075, 0.82, 0.09, rubber, -0.78, 0.12, -1.18, -0.10);
+    box(0.075, 0.82, 0.09, rubber, 0.78, 0.12, -1.18, 0.10);
+    box(1.58, 0.075, 0.09, rubber, 0, 0.55, -1.18);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.66), glass);
+    pane.position.set(0, 0.12, -1.15); group.add(pane);
+    box(0.52, 0.12, 0.22, rubber, 0, 0.69, -0.94);
+    box(0.42, 0.16, 0.13, rubber, 0, -0.355, -0.495);
+    box(0.32, 0.075, 0.018, trim, 0, -0.355, -0.422);
+    box(0.22, 0.018, 0.02, rubber, 0, -0.33, -0.405);
+    const ledMat = new THREE.MeshStandardMaterial({ color: 0x9c1e13, emissive: 0xf12c15, emissiveIntensity: 2.4, roughness: 0.25 });
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), ledMat);
+    led.position.set(0.15, -0.355, -0.402); group.add(led);
+    const ledGlow = new THREE.PointLight(0xff2a17, 0.22, 0.48, 2);
+    ledGlow.position.set(0.15, -0.355, -0.36); group.add(ledGlow);
+    const rainPositions = [];
+    for (let i = 0; i < 38; i++) {
+      const x = -0.66 + ((i * 37) % 100) / 100 * 1.32;
+      const y = -0.14 + ((i * 61) % 100) / 100 * 0.55;
+      const l = 0.025 + (i % 4) * 0.012;
+      rainPositions.push(x, y + l / 2, -1.135, x - 0.008, y - l / 2, -1.135);
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.Float32BufferAttribute(rainPositions, 3));
+    const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xaebfc0, transparent: true, opacity: 0.32, depthWrite: false }));
+    rain.renderOrder = 5; group.add(rain);
+    return group;
+  }
+
   get state() { return this.game.state; }
   get pstate() { return this.game.state.player; }
   hasFlashlight() { return this.game.hasItem('flashlight'); }
@@ -63,6 +110,8 @@ export class Player {
   get eyePos() { return new THREE.Vector3(this.pos.x, this.eye + this.pos.y, this.pos.z); }
 
   reset(sp = {}) {
+    this.inVehicle = false; this.vehicleExit = null;
+    if (this.cockpit) this.cockpit.visible = false;
     this.pos.set(sp.x ?? 0, 0, sp.z ?? 0);
     this.yaw = sp.yaw ?? 0; this.pitch = sp.pitch ?? 0;
     this.vel.set(0, 0); this.vy = 0; this.grounded = true;
@@ -80,13 +129,48 @@ export class Player {
   }
 
   setPos(x, z, yaw = this.yaw, pitch = this.pitch) {
+    if (this.inVehicle) this.exitVehicle(true);
     this.pos.x = x; this.pos.z = z; this.yaw = yaw; this.pitch = pitch;
     this.vel.set(0, 0); this.pos.y = 0; this.vy = 0;
     if (this.hiding) this.exitHide(true);
     this._applyCamera(0);
   }
 
+  enterVehicle(opts = {}) {
+    this.inVehicle = true;
+    this.vehicleExit = { x: opts.exitX ?? this.pos.x - 1.8, z: opts.exitZ ?? this.pos.z, yaw: opts.exitYaw ?? this.yaw };
+    this.pos.set(opts.x ?? this.pos.x, 0, opts.z ?? this.pos.z);
+    this.yaw = opts.yaw ?? this.yaw; this.pitch = opts.pitch ?? 0;
+    this.eye = this.eyeTarget = opts.eye ?? 1.12;
+    this.vel.set(0, 0); this.vy = 0; this.grounded = true;
+    this.crouching = false; this.hiding = false; this.hideSpot = null;
+    this.flashOn = false;
+    this.spot.intensity = 0; this.fill.intensity = 0; this.spot.visible = false;
+    this.cockpit.visible = true;
+    this._applyCamera(0);
+    return true;
+  }
+
+  exitVehicle(silent = false) {
+    if (!this.inVehicle) return false;
+    const point = this.vehicleExit || { x: this.pos.x - 1.8, z: this.pos.z, yaw: this.yaw };
+    this.inVehicle = false; this.cockpit.visible = false;
+    this.pos.set(point.x, 0, point.z); this.yaw = point.yaw; this.pitch = 0;
+    this.eyeTarget = EYE_STAND; this.eye = Math.min(this.eye, 1.3);
+    this.vel.set(0, 0); this.vy = 0; this.grounded = true;
+    this.vehicleExit = null;
+    this.flashOn = !!this.pstate?.flashlightOn && this.hasFlashlight() && this.battery > 0;
+    this._applyCamera(0);
+    if (this.game.world) this.game.resolvePlayerCollisions(this.radius, this.bodyHeight);
+    if (!silent) {
+      this.game.audio.sfx('door_open', { volume: 0.45 });
+      this.game.ui.toast('You step out into the rain.');
+    }
+    return true;
+  }
+
   toggleCrouch() {
+    if (this.inVehicle) return;
     if (this.hiding) return;
     this.crouching = !this.crouching;
     this.eyeTarget = this.crouching ? EYE_CROUCH : EYE_STAND;
@@ -94,6 +178,7 @@ export class Player {
   }
 
   toggleFlashlight() {
+    if (this.inVehicle) return;
     if (!this.hasFlashlight()) { this.game.ui.toast('You have no light source.'); return; }
     if (this.battery <= 0) { this.game.audio.sfx('error', { volume: 0.4 }); this.game.ui.toast('The flashlight is dead. You need a battery.'); return; }
     this.flashOn = !this.flashOn;
@@ -103,6 +188,7 @@ export class Player {
   }
 
   tryJump() {
+    if (this.inVehicle) return;
     if (this.hiding) { this.exitHide(); return; }
     if (!this.grounded || this.crouching) return;
     if (this.stamina < 6) return;
@@ -176,7 +262,7 @@ export class Player {
 
   update(dt) {
     const g = this.game, keys = g.keys;
-    const canControl = g.mode === 'playing' && !g.ui.anyOpen();
+    const canControl = g.mode === 'playing' && !g.ui.anyOpen() && !this.inVehicle;
     this.invuln = Math.max(0, this.invuln - dt);
     this.shake = Math.max(0, this.shake - dt * 2.4);
     this.dip = Math.max(0, this.dip - dt * 3.5);
@@ -225,7 +311,7 @@ export class Player {
     const p = this.pos;
     const oldX = p.x, oldZ = p.z;
     p.x += this.vel.x * dt; p.z += this.vel.y * dt;
-    if (g.world && !this.hiding) g.resolvePlayerCollisions(this.radius, this.bodyHeight);
+    if (g.world && !this.hiding && !this.inVehicle) g.resolvePlayerCollisions(this.radius, this.bodyHeight);
     // keep inside world bounds if any
     if (!this.hiding) {
       const moved = Math.hypot(p.x - oldX, p.z - oldZ);
@@ -257,7 +343,7 @@ export class Player {
     } else this.stepTimer = Math.min(this.stepTimer, 0.12);
 
     // eye height
-    const targetEye = this.hiding ? EYE_HIDE : (this.crouching ? EYE_CROUCH : EYE_STAND);
+    const targetEye = this.inVehicle ? 1.12 : this.hiding ? EYE_HIDE : (this.crouching ? EYE_CROUCH : EYE_STAND);
     this.eye += (targetEye - this.eye) * Math.min(1, dt * 10);
 
     // flashlight

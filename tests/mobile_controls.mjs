@@ -51,6 +51,15 @@ try {
 
   await page.evaluate(() => HB.skipCinematic());
   await page.waitForFunction(() => HB.game.mode === 'playing' && document.querySelector('#touch-controls')?.classList.contains('active') && !document.querySelector('#touch-controls')?.classList.contains('cinematic'), { timeout: 30000 });
+  const openingState = await page.evaluate(() => ({ inVehicle: HB.game.player.inVehicle, flashlightCount: HB.game.state.inv.items.flashlight }));
+  assert.equal(openingState.inVehicle, true, 'new game should begin seated in the opening car');
+  assert(openingState.flashlightCount > 0, 'new game should grant a flashlight before leaving the car');
+
+  await page.evaluate(() => {
+    const button = document.querySelector('#touch-controls [data-action="interact"]');
+    button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 70, pointerType: 'touch', isPrimary: true }));
+  });
+  await page.waitForFunction(() => !HB.game.player.inVehicle, { timeout: 5000 });
   const startingState = await page.evaluate(() => ({
     flashlightCount: HB.game.state.inv.items.flashlight,
     flashlightOn: HB.game.player.flashOn,

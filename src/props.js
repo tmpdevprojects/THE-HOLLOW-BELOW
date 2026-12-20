@@ -205,6 +205,10 @@ export class Props {
   }
   car(x, z, rotY = 0, color = 0x4a1d1a, opts = {}) {
     const ww = this.w; const L = this._local(x, z, rotY);
+    if (opts.modelOnly) {
+      ww.addPhysBox(x, 0, z, 1.9, 1.45, 4.2, { rotY, tag: 'furniture' });
+      return { x, z, rotY, color };
+    }
     const bodyMat = ww.simple(color, { roughness: 0.35, metalness: 0.55, envMapIntensity: 0.8 });
     const dark = ww.simple(0x0d1012, { roughness: 0.2, metalness: 0.5 });
     const add = (lx, ly, lz, bw, bh, bd, mat, opt = {}) => {
@@ -231,6 +235,45 @@ export class Props {
       }
     }
   }
+  weatheredFacade(cfg) {
+    const W = this.w;
+    const eastFacing = cfg.x < 0;
+    const faceX = cfg.x + (eastFacing ? cfg.w / 2 + 0.11 : -cfg.w / 2 - 0.11);
+    const frameMat = W.simple(0x322f28, { roughness: 0.92 });
+    const glassMat = W.simple(0x17201f, { roughness: 0.23, metalness: 0.22, envMapIntensity: 0.32 });
+    const sillMat = W.simple(0x7d7868, { roughness: 1 });
+    W.addBox(cfg.x, cfg.h + 0.1, cfg.z, cfg.w + 0.42, 0.2, cfg.d + 0.42, 'roof', { tile: 2.8, matOpts: { color: 0x55524a, roughness: 0.96 } });
+    for (const end of [-1, 1]) {
+      const z = cfg.z + end * (cfg.d / 2 - 0.17);
+      W.addBox(faceX, 0, z, 0.18, 0.42, 0.34, 'concrete_dark', { tile: 0.8, matOpts: { color: 0x444643 } });
+      W.addBox(faceX, 0.38, z, 0.1, Math.max(1.7, cfg.h - 0.65), 0.09, 'rust', { tile: 1.3, matOpts: { color: 0x514a40 } });
+    }
+    const count = Math.max(2, Math.min(5, Math.floor(cfg.d / 3.2)));
+    const frontSide = eastFacing ? 'e' : 'w';
+    const frontDoor = cfg.doors?.find(d => d.side === frontSide);
+    const doorOffset = frontDoor ? (frontDoor.offset || 0) : null;
+    for (let i = 0; i < count; i++) {
+      const z = cfg.z - cfg.d / 2 + (i + 0.5) * cfg.d / count;
+      if (doorOffset !== null && Math.abs(z - (cfg.z + doorOffset)) < 1.35) continue;
+      const winW = Math.min(1.18, cfg.d / count * 0.62), y = Math.min(2.42, cfg.h - 0.75), winH = Math.min(1.08, cfg.h - 1.05);
+      W.addBox(faceX, y, z, 0.055, winH, winW, glassMat, { tile: 0.9 });
+      for (const dz of [-winW / 2 - 0.055, winW / 2 + 0.055]) W.addBox(faceX + (eastFacing ? 0.025 : -0.025), y, z + dz, 0.095, winH + 0.12, 0.11, frameMat, { tile: 0.8 });
+      for (const yy of [y - winH / 2 - 0.055, y + winH / 2 + 0.055]) W.addBox(faceX + (eastFacing ? 0.025 : -0.025), yy, z, 0.095, 0.11, winW + 0.2, sillMat, { tile: 0.8 });
+      if ((i + Math.round(cfg.x * 3)) % 2 === 0) W.addBox(faceX + (eastFacing ? 0.025 : -0.025), y, z, 0.055, winH * 0.86, 0.055, frameMat, { tile: 0.6 });
+      if (i % 3 === 1) {
+        W.addBox(faceX + (eastFacing ? 0.06 : -0.06), y, z, 0.065, winH * 0.67, 0.052, 'wood', { rotX: 0.62, tile: 0.7, matOpts: { color: 0x574736 } });
+        W.addBox(faceX + (eastFacing ? 0.06 : -0.06), y - 0.1, z, 0.065, winH * 0.55, 0.046, 'wood', { rotX: -0.7, tile: 0.7, matOpts: { color: 0x574736 } });
+      }
+    }
+    W.addBox(faceX, cfg.h + 0.22, cfg.z, 0.1, 0.1, cfg.d + 0.55, 'metal', { tile: 1.8, matOpts: { color: 0x4a4c49, roughness: 0.8, metalness: 0.35 } });
+    const pipeZ = cfg.z + (eastFacing ? 1 : -1) * (cfg.d / 2 - 0.42);
+    W.addCyl(faceX + (eastFacing ? 0.14 : -0.14), 0, pipeZ, 0.045, 0.045, cfg.h + 0.08, 'rust', { segments: 8, tile: 1.3 });
+    for (let i = 0; i < 5; i++) {
+      const z = cfg.z - cfg.d * 0.42 + i * cfg.d * 0.205;
+      W.addBox(faceX + (eastFacing ? 0.07 : -0.07), 2.55 + (i % 2) * 0.1, z, 0.045, 0.38 + (i % 3) * 0.1, 0.035, 'concrete_dark', { tile: 0.7, matOpts: { color: 0x4d514b } });
+    }
+  }
+
   streetlight(x, z, rotY = 0, opts = {}) {
     const ww = this.w; const L = this._local(x, z, rotY);
     ww.addCyl(x, 0, z, 0.09, 0.13, 6.2, 'metal', { collider: true, segments: 8, tile: 1.5 });

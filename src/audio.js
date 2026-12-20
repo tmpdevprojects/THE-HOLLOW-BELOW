@@ -30,6 +30,8 @@ export class AudioSystem {
     this.enabled = false;
     this._loading = new Map();
     this._speechVoice = null;
+    this.resumeBlocked = false;
+    this.resumeError = null;
   }
 
   async init(onProgress) {
@@ -99,8 +101,29 @@ export class AudioSystem {
   }
 
   async resume() {
-    if (!this.ctx) return;
-    if (this.ctx.state === 'suspended') { try { await this.ctx.resume(); } catch {} }
+    if (!this.ctx) {
+      this.resumeBlocked = true;
+      this.resumeError = new Error('AudioContext is unavailable');
+      console.warn('Audio resume unavailable', this.resumeError);
+      return false;
+    }
+    try {
+      if (this.ctx.state !== 'running') await this.ctx.resume();
+      if (this.ctx.state === 'running') {
+        this.resumeBlocked = false;
+        this.resumeError = null;
+        return true;
+      }
+      this.resumeBlocked = true;
+      this.resumeError = new Error(`AudioContext remained ${this.ctx.state} after resume`);
+      console.warn('Audio resume blocked', this.resumeError);
+      return false;
+    } catch (error) {
+      this.resumeBlocked = true;
+      this.resumeError = error instanceof Error ? error : new Error(String(error));
+      console.warn('Audio resume failed', this.resumeError);
+      return false;
+    }
   }
 
   applyVolumes() {

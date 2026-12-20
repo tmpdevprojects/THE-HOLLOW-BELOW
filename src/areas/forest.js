@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seedRng } from '../util.js';
 import { doc, rec, item, puzzlePanel, clearOf } from './common.js';
+import { addValleySides, addGrassFields } from './scenery.js';
 
 export const FOREST = {
   id: 'forest',
@@ -12,7 +13,11 @@ export const FOREST = {
     hemi: { sky: 0x5d7590, ground: 0x151b14, intensity: 0.62 },
     moon: { color: 0xa3bdd8, intensity: 1.15, dir: [-0.35, -1, -0.28], shadowExtent: 42 }
   },
-  spawn: { x: 0, z: 28.5, yaw: 0 },
+  spawn: { x: -2.5, z: 29.2, yaw: 0 },
+  vehicles: [
+    { x: 0, z: 27.4, yaw: Math.PI, color: 0x8d7650, headlights: true, opening: true },
+    { x: 3.2, z: 24, yaw: 0.4, color: 0x715344, puzzle: 'p_car_trunk' }
+  ],
   presence: {
     active: true, start: { x: 5, z: -27 },
     routes: [
@@ -31,6 +36,7 @@ export const FOREST = {
 
     // ------------------------------------------------------------ ground & paths
     W.addBox(0, -0.2, -12, 34, 0.2, 94, 'dirt', { tile: 4.0, matOpts: { color: 0x6f7a6e, repeat: [1, 1], roughness: 0.95 } });
+    addValleySides(W, { maxX: 78, halfLength: 75, floorEdge: 16.5, peakAt: 59, height: 34, centerZ: -12, color: 0x4a5348 });
     // grassy patches
     for (const [x, z, w, d, c] of [
       [-9, 16, 11, 16, 0x55654c], [10, 8, 10, 18, 0x4e5f48], [-11, -10, 9, 12, 0x52614b],
@@ -47,7 +53,7 @@ export const FOREST = {
     trail(7.6, -15, 1.8, 5.4);
 
     // ------------------------------------------------------------ start clearing
-    P.car(3.2, 24, 0.4, 0x5a3b2c, { lightsOn: false });
+    for (const car of this.vehicles) P.car(car.x, car.z, car.yaw, car.color, { modelOnly: true });
     add(puzzlePanel(W, 'p_car_trunk', 2.38, 0.86, 21.84, { rotY: 0.4 + Math.PI, name: 'station wagon trunk latch', w: 0.36, h: 0.22, d: 0.08, color: 0x6b3a2c, emissive: 0x9c5a36, screen: true, sw: 0.2, sh: 0.07, prompt: 'Open trunk latch' }));
     keep.push({ x: 2.4, z: 21.8 });
     add(doc(W, 'd_car_note', 4.02, 1.22, 25.6, 0.4));
@@ -235,6 +241,7 @@ export const FOREST = {
       if (side === 0) { x = -14.6; z = -56 + i * 2.6; } else if (side === 1) { x = 14.6; z = -56 + i * 2.6; } else if (side === 2) { x = -14 + i * 0.9; z = 31.6; } else { x = -14 + i * 0.9; z = -56.6; }
       P.bush(x, z, 1.4);
     }
+    addGrassFields(W, [{ x: 0, z: -12, w: 29, d: 86, tufts: 1, keepOut: (x, z) => nearTrail(x, z) || inClearArea(x, z) }], { tufts: 520, seed: 771933 });
 
     W.mapRect(0, 26, 15, 13, '#2a3424', 'Trailhead');
     W.mapRect(0, 4, 2.8, 62, '#3b3a2c', 'Forest Trail');

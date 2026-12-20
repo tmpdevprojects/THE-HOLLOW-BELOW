@@ -1,5 +1,6 @@
 import { seedRng } from '../util.js';
 import { doc, rec, item, evidence, puzzlePanel } from './common.js';
+import { addValleySides, addGrassFields, addRoadRibbon, addPineRidge } from './scenery.js';
 
 const WALL_POLICE = 0x6f7c84;
 const WALL_HOSP = 0x84928f;
@@ -17,6 +18,13 @@ export const TOWN = {
     moon: { color: 0x9fb8d2, intensity: 1.05, dir: [0.32, -1, -0.22], shadowExtent: 46 }
   },
   spawn: { x: 0, z: 36, yaw: 0 },
+  vehicles: [
+    { x: -2.2, z: 17.5, yaw: 0.16, color: 0x6f4d3e },
+    { x: 2.3, z: -12.5, yaw: -0.32, color: 0x52616b },
+    { x: -2.0, z: -37.5, yaw: 1.35, color: 0x67634b },
+    { x: 2.1, z: 29.5, yaw: 0.05, color: 0x565650 },
+    { x: 4.6, z: 39.4, yaw: 1.2, color: 0x56624b }
+  ],
   presence: {
     active: true, start: { x: 2.2, z: -30 },
     routes: [
@@ -30,6 +38,8 @@ export const TOWN = {
   build(W, game) {
     seedRng(18541103);
     const P = W.props;
+    const rawRoom = W.room.bind(W);
+    W.room = (cfg) => { const room = rawRoom(cfg); P.weatheredFacade(cfg); return room; };
     const lamps = (W._townLights = []);
     const flickerNear = (x, z, y, opts = {}) => W.hangingLamp(x, z, y, { flicker: true, ...opts });
     const streetLamp = (x, z, rotY, color = 0xffcf8f) => {
@@ -45,6 +55,15 @@ export const TOWN = {
     W.addBox(0, -0.25, -8, 66, 0.25, 116, 'dirt', { tile: 5, matOpts: { color: 0x454b47, roughness: 1.0, repeat: [1, 1] } });
     W.addBox(0, 0.0, -9, 8.4, 0.02, 102, 'asphalt', { tile: 3.2, matOpts: { color: 0x2c3034, repeat: [1, 1] } });
     for (const sx of [-6.2, 6.2]) W.addBox(sx, 0.0, -9, 3.4, 0.035, 102, 'concrete', { tile: 2.2, matOpts: { color: 0x5f6462, repeat: [1, 1] } });
+    addValleySides(W, { maxX: 100, halfLength: 86, floorEdge: 29, peakAt: 76, height: 39, centerZ: -10, color: 0x454e49 });
+    for (const side of [-1, 1]) {
+      addRoadRibbon(W, [
+        { x: side * 8, z: 41 }, { x: side * 17, z: 41 }, { x: side * 24, z: 38 },
+        { x: side * 28.8, z: 31 }, { x: side * 29, z: 18 }, { x: side * 29, z: -43 },
+        { x: side * 27, z: -52 }, { x: side * 20, z: -57 }, { x: side * 8, z: -58 }
+      ], 3.6, { color: 0x424849 });
+      for (const z of [26, 3, -22, -47]) W.addPuddle(side * 28.7, z, 0.8 + (Math.abs(z) % 3) * 0.13, 1.6, side * 0.3);
+    }
     const lineMat = W.simple(0xa69556, { roughness: 0.85 });
     for (let z = 42; z > -56; z -= 6.5) W.addBox(0, 0.021, z, 0.15, 0.012, 2.6, lineMat, { tile: 1 });
     for (const [x, z, r] of [[-1.8, 24, 1.5, 0.9], [1.6, 10, 1.2, 1.8], [-1.2, -7, 1.7, 1.1], [2.2, -27, 1.3, 1.5], [-1.6, -45, 1.5, 1.0], [1.2, 33, 1.1, 1.4]]) W.addPuddle(x, z, r[0], r[1], x);
@@ -52,10 +71,7 @@ export const TOWN = {
     // street lamps
     for (const z of [30, 12, -6, -24, -42]) { streetLamp(-6.9, z, Math.PI / 2); streetLamp(6.9, z + 6, -Math.PI / 2); }
     // abandoned & crashed cars
-    P.car(-2.2, 17.5, 0.16, 0x4a2a22, { lightsOn: false });
-    P.car(2.3, -12.5, -0.32, 0x27333d, { lightsOn: false });
-    P.car(-2.0, -37.5, 1.35, 0x3c3a2b, { lightsOn: false });
-    P.car(2.1, 29.5, 0.05, 0x30302c, { lightsOn: false });
+    for (const car of this.vehicles) P.car(car.x, car.z, car.yaw, car.color, { modelOnly: true });
     P.dumpster(-8.0, 26.6, Math.PI / 2); P.dumpster(8.1, 14.4, -Math.PI / 2);
     P.signPost(5.4, 33.2, -0.12, 'BLACKRIDGE\nMAIN STREET', { w: 2.2, boardH: 0.9, size: 34 });
     W.addLabel('WELCOME TO BLACKRIDGE', 0, 6.2, 41.6, 6.4, 0.8, Math.PI, { bg: true, size: 54, color: '#b9b09b' });
@@ -242,7 +258,6 @@ export const TOWN = {
     W.addBox(11.0, 4.1, 35.9, 4.2, 0.05, 0.32, W.simple(0xffe2b0, { emissive: 0xffd9a0, emissiveIntensity: 1.7 }), { tile: 0.6 });
     W.addPointLight(11.0, 3.95, 35.9, 0xffd9a0, 15, 15, { flicker: true, mode: 'buzz', speed: 6 });
     W.addLabel('HALCYON FUEL', 7.74, 4.4, 35.9, 4.2, 0.5, -Math.PI / 2, { bg: false, size: 54, color: '#e8d8b4' });
-    P.car(4.6, 39.4, 1.2, 0x3d4531, { lightsOn: false });
     W.addZone({ id: 'petrol', x: 11.5, z: 35.8, w: 8.5, d: 10.5 });
 
     // ============================================================ HOSPITAL (east)
@@ -376,6 +391,18 @@ export const TOWN = {
       W.addBox(x, 0, z, 0.3, 0.95, 0.3, 'rust', { tile: 0.9, collider: true, tag: 'post' });
       W.addBox(x, 0.82, z, 0.22, 0.14, 0.22, W.simple(0xffb050, { emissive: 0xff9a3a, emissiveIntensity: 1.4 }), { tile: 0.5 });
     }
+    addPineRidge(W, { count: 116, seed: 18541103, floorEdge: 29, peakAt: 76, maxHeight: 39, centerZ: -10, minZ: -61, maxZ: 41 });
+    const buildingFootprints = [
+      [-14.5, 20, 12, 11], [-15, 4, 8, 6.5], [-15, -5, 8, 7], [-15, -14, 7.5, 6],
+      [-15.5, -27, 11, 9], [-15.5, -45, 12, 16], [15, 22, 13, 12], [16.5, 36, 7, 7],
+      [15.5, 4, 14, 14], [15.5, -17, 13, 15]
+    ];
+    addGrassFields(W, [{
+      x: 0, z: -8, w: 58, d: 102, tufts: 1,
+      keepOut: (x, z) => Math.abs(x) < 8.15 || Math.abs(Math.abs(x) - 29) < 2.2 ||
+        (Math.abs(x - 11) < 4.2 && z > 29 && z < 42) ||
+        buildingFootprints.some(([bx, bz, bw, bd]) => Math.abs(x - bx) < bw / 2 + 0.65 && Math.abs(z - bz) < bd / 2 + 0.65)
+    }], { tufts: 330, seed: 892744, palette: [0x454c39, 0x555946, 0x3d4939, 0x5d604b] });
 
     // map
     W.mapRect(0, -8, 8.2, 102, '#2b2f33', 'Main Street');

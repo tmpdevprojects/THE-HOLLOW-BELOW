@@ -20,6 +20,7 @@ Key files created or verified:
 - src/mobile_controls.js  — Optional touch joystick, look surface and action buttons
 - dist/game.js            — Current production bundle loaded by the root Pages entry
 - dist/game.debug.js      — Unminified debug build with source map
+- assets/models/          — CC0 1990s sedan model used by the forest opening and town
 - index.html + styles.css — Full DOM UI shell (title, HUD, inventory, journal,
 -                           reader, settings, save slots, pause, death, ending,
                            confirm, cinematics and optional touch controls)
@@ -27,7 +28,7 @@ Key files created or verified:
 - assets/textures/        — CC0 PBR maps for ground, concrete and asphalt
 - tools/                  — webgltest.mjs, generate_audio.py
 - docs/screenshots/       — 11 PNG screenshots from headless Chromium/Puppeteer
-- tests/                  — smoke, progression, area, mobile-controls and state-migration checks
+- tests/                  — audio, smoke, progression, area, mobile-controls and state-migration checks
 - electron/main.js        — Electron desktop shell (privilege scheme: hollow://)
                           — Cannot be executed/tested on Linux; only assembled
 
@@ -39,6 +40,7 @@ Key files created or verified:
 - Movement: walk/run/sprint/crouch/jump with stamina cost
 - Health/stamina/healing (medkit 55 HP, bandage 22 HP)
 - Starts with an unlocked, switched-on flashlight; D-cell batteries restore power
+- Opening cinematic begins seated in a rainy car; press E or use the mobile Interact button to exit
 - Limited inventory: 12 slots, weight system, item categories
 - Persistent inventory state across saves/loads
 - Key items: valve_handle + steel_rod = valve_key (combine)
@@ -75,6 +77,7 @@ Key files created or verified:
 2.5 Areas & Transitions — 4 areas, all traversable
 - Forest (AREA I): ranger cabin, campsite, sluice/river, radio, generatordoor
 - Town (AREA II): police station, motel, hospital, mine, church crypt
+- Outdoor dressing: valley slopes and pines, a looped town road, weathered façades, and CC0 sedan props
 - Facility (AREA III): labs, medical wing, holding cell (Ray encounter), restricted wing, lift to lower
 - Lower (AREA IV): resonance bridge, core antechamber, three rings, final charges/antenna
 - Transitions: forest↔town (exit_town/mine_lift), town↔facility (lift_lower),
@@ -110,7 +113,8 @@ Key files created or verified:
 - Items type system: key/keycard/evidence/equipment/consumable/puzzle
 
 2.8 Cinematics / In-Engine Cutscenes
-- Intro cinematic (INTERCOM) with subtitles and skippable Space/E
+- Intro cinematic (INTERCOM) with subtitles, rainy in-car viewpoint, and skippable Space/E
+- Exit the opening car with E/Interact after the cinematic; mobile touch controls expose the same action
 - forest_sighting, town_sighting, facility_reveal, kessler_reveal, finale_reveal
 - Ray Okonkwo encounter (holding_cell_door) with confirm yes/no
 - Skip with Space/E/Esc during playback
@@ -128,6 +132,7 @@ Key files created or verified:
 - setVolumes, setMusic, setAmbience, play2D, play3D, speak, stopSpeech, ui,
   footstep(surface)
 - setMusic only takes effect if buffer loaded; setting same name is no-op
+- Audio resume errors are observable in diagnostics; tests/audio_smoke.mjs verifies real unmuted playback
 
 2.10 Rain / Postprocessing / Surface Materials
 - Canvas-based rain particle system (1150 max particles) scaled by env.rain (0..1)
@@ -200,10 +205,14 @@ Performance:
 
 Phone emulation: tests/mobile_controls.mjs
 - Legacy brightness migration, touch coarse-pointer default, and scene exposure 1.15
-- Cinematic shows only Skip; gameplay joystick moves the player and the touch
-  flashlight button toggles the default light
+- Cinematic shows only Skip; mobile Interact exits the opening car, then joystick
+  movement works and the touch flashlight button toggles the default light
 - Turning Mobile Controls off hides the overlay and persists across reload
 - Root stylesheet verified to include the complete UI and touch-control layout
+
+Audio: tests/audio_smoke.mjs — unmuted Chromium confirms the context resumes on a real
+New Game click, audio buffers decode, analyser signal is present, and sampled audio
+files return HTTP 200.
 
 ================================================================================
 4. KNOWN LIMITATIONS & UNRESOLVED ITEMS
