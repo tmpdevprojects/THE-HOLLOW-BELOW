@@ -38413,6 +38413,7 @@ There is no procedure for what happens if you stay.`
 
   // src/ui.js
   var SETTINGS_KEY = "hb_settings_v1";
+  var DEFAULT_MOBILE_CONTROLS = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
   var DEFAULT_SETTINGS = {
     master: 0.85,
     sfx: 0.9,
@@ -38428,8 +38429,8 @@ There is no procedure for what happens if you stay.`
     shadows: true,
     grain: true,
     subtitles: true,
-    mobileControls: typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches,
-    difficulty: "normal"
+    difficulty: "normal",
+    mobileControls: DEFAULT_MOBILE_CONTROLS
   };
   var $2 = (s, r = document) => r.querySelector(s);
   var $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -38437,10 +38438,9 @@ There is no procedure for what happens if you stay.`
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
       if (!raw) return { ...DEFAULT_SETTINGS };
-      const saved = JSON.parse(raw) || {};
-      if (saved.brightness === 1.05) saved.brightness = DEFAULT_SETTINGS.brightness;
-      if (!Object.prototype.hasOwnProperty.call(saved, "mobileControls")) saved.mobileControls = DEFAULT_SETTINGS.mobileControls;
-      return { ...DEFAULT_SETTINGS, ...saved };
+      const settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+      if (settings.brightness === 1.05) settings.brightness = 1.15;
+      return settings;
     } catch {
       return { ...DEFAULT_SETTINGS };
     }
@@ -39410,11 +39410,10 @@ There is no procedure for what happens if you stay.`
         row(g, "Voice & Tapes", "Recorded voices, intercom and dialogue.", slider("voice", 0, 1, 0.05, (v) => Math.round(v * 100) + "%"));
       } else if (tab === "controls") {
         const g = group("MOUSE & CAMERA");
+        row(g, "Mobile Controls", "Show an on-screen stick and action buttons for touch devices.", toggle("mobileControls"));
         row(g, "Look Sensitivity", "", slider("sensitivity", 0.3, 2.5, 0.05, (v) => v.toFixed(2)));
         row(g, "Invert Vertical Look", "", toggle("invertY"));
         row(g, "Head Bob", "Camera sway while walking.", toggle("headBob"));
-        const gm = group("TOUCH CONTROLS");
-        row(gm, "On-screen Mobile Controls", "Virtual movement, look, and action buttons for touch screens.", toggle("mobileControls"));
         const gc = group("KEY BINDINGS");
         const list = document.createElement("div");
         list.className = "controls-list";
@@ -39525,9 +39524,9 @@ There is no procedure for what happens if you stay.`
       <div style="font-family:var(--serif);font-style:italic;color:#8f8b7f;font-size:15px;margin-bottom:20px">An original psychological horror story.</div>
       <div style="font-size:10px;line-height:1.95;color:#97948a">
       <b style="color:var(--amber);font-weight:400;letter-spacing:.18em;font-size:8px">STORY & DESIGN</b><br>Daniel Mercer \xB7 Emily Mercer \xB7 Ray Okonkwo \xB7 Mara Kessler \xB7 Elias Voss<br><br>
-      <b style="color:var(--amber);font-weight:400;letter-spacing:.18em;font-size:8px">ENGINE & TECHNOLOGY</b><br>Three.js r169 \xB7 WebGL 2 \xB7 Web Audio API<br>Poly Haven CC0 PBR surface textures, procedural environment props and audio, CSS cinematic UI<br>Typography: Cormorant Garamond, Inter (SIL Open Font License)<br><br>
+      <b style="color:var(--amber);font-weight:400;letter-spacing:.18em;font-size:8px">ENGINE & TECHNOLOGY</b><br>Three.js r169 \xB7 WebGL 2 \xB7 Electron desktop shell<br>Procedural canvas PBR textures, procedural audio synthesis (Python/NumPy), CSS cinematic UI<br>Typography: Cormorant Garamond, Inter (SIL Open Font License)<br><br>
       <b style="color:var(--amber);font-weight:400;letter-spacing:.18em;font-size:8px">A NOTE ON THE ADAPTATION</b><br>
-      This release is a complete playable adaptation built with web technologies rather than Unreal Engine 5. The valley, its people and the thing beneath it are original. Environment props, audio and music are generated procedurally; selected ground and surface maps are CC0 assets from Poly Haven. ${done ? `Progress this session: ${done} objectives resolved.` : ""}
+      This release is a complete playable adaptation built with web technologies rather than Unreal Engine 5. The valley, its people and the thing beneath it are original. All models, textures, audio and music are generated procedurally. ${done ? `Progress this session: ${done} objectives resolved.` : ""}
       </div>
       <div style="margin-top:22px;font-family:var(--serif);font-style:italic;font-size:14px;color:#a69f8f">\u201CIf you do come looking, look for the room with the blue door.\u201D</div>`);
     }
@@ -39590,7 +39589,6 @@ There is no procedure for what happens if you stay.`
       this.base = base;
       this.ctx = null;
       this.buffers = /* @__PURE__ */ new Map();
-      this._loading = /* @__PURE__ */ new Map();
       this.ready = false;
       this.volumes = { master: 0.85, sfx: 0.9, music: 0.55, ambience: 0.8, voice: 0.9 };
       this.ambience = null;
@@ -39602,14 +39600,14 @@ There is no procedure for what happens if you stay.`
       this.listenerPos = { x: 0, y: 1.7, z: 0 };
       this.listenerYaw = 0;
       this.enabled = false;
-      this._pending = /* @__PURE__ */ new Set();
+      this._loading = /* @__PURE__ */ new Map();
       this._speechVoice = null;
     }
     async init(onProgress) {
+      if (this.ready) return true;
       try {
-        if (this.ready && this.ctx) return true;
         const Ctx = window.AudioContext || window.webkitAudioContext;
-        if (!Ctx) throw new Error("Web Audio is not supported by this browser");
+        if (!Ctx) return false;
         this.ctx = new Ctx({ latencyHint: "interactive" });
         this.master = this.ctx.createGain();
         this.master.connect(this.ctx.destination);
@@ -39627,7 +39625,6 @@ There is no procedure for what happens if you stay.`
         this.enabled = true;
         this.ready = true;
         this._setupSpeech();
-        onProgress?.(1, "Audio ready; remaining sounds load as needed");
         for (const name of ["amb_rain", "music_menu", "click"]) this._loadBuffer(name);
         return true;
       } catch (e) {
@@ -39635,38 +39632,33 @@ There is no procedure for what happens if you stay.`
         return false;
       }
     }
-    _loadBuffer(name) {
-      if (this.buffers.has(name)) return Promise.resolve(this.buffers.get(name));
+    async _loadBuffer(name) {
+      if (!this.ctx || !AUDIO_NAMES.includes(name)) return null;
+      if (this.buffers.has(name)) return this.buffers.get(name);
       if (this._loading.has(name)) return this._loading.get(name);
-      if (!this.ctx) return Promise.resolve(null);
       const task = (async () => {
-        for (const extension of ["ogg", "mp3"]) {
+        let lastError = null;
+        for (const ext of ["ogg", "mp3"]) {
           try {
-            const res = await fetch(this.base + name + "." + extension);
-            if (!res.ok) continue;
-            const data = await res.arrayBuffer();
-            const buf = await this.ctx.decodeAudioData(data);
-            this.buffers.set(name, buf);
-            return buf;
-          } catch {
+            const res = await fetch(this.base + name + "." + ext);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const bytes = await res.arrayBuffer();
+            const buffer = await this.ctx.decodeAudioData(bytes);
+            this.buffers.set(name, buffer);
+            return buffer;
+          } catch (e) {
+            lastError = e;
           }
         }
-        console.warn("audio missing or unsupported", name);
+        console.warn("audio unavailable", name, lastError?.message || "decode failed");
         return null;
       })();
       this._loading.set(name, task);
-      task.then(() => this._loading.delete(name), () => this._loading.delete(name));
-      return task;
-    }
-    _queuePlayback(name, key, play, maxDelay = 1600) {
-      if (this._pending.has(key)) return;
-      this._pending.add(key);
-      const requestedAt = Date.now();
-      this._loadBuffer(name).then((buf) => {
-        this._pending.delete(key);
-        if (!buf || !this.ctx || maxDelay > 0 && Date.now() - requestedAt > maxDelay) return;
-        play();
-      }).catch(() => this._pending.delete(key));
+      try {
+        return await task;
+      } finally {
+        this._loading.delete(name);
+      }
     }
     _setupSpeech() {
       if (!("speechSynthesis" in window)) return;
@@ -39729,20 +39721,18 @@ There is no procedure for what happens if you stay.`
       return this.buffers.get(name) || null;
     }
     play2D(name, opts = {}) {
-      if (!this.ctx) return null;
+      if (!this.ctx || !this.ready) return null;
       const buf = this._buffer(name);
       if (!buf) {
-        const bus = opts.bus || "sfx";
-        const key = `2d:${bus}:${name}:${!!opts.loop}`;
-        this._queuePlayback(name, key, () => {
-          if (opts.loop && bus === "ambience" && this.ambienceName !== name) return;
-          if (opts.loop && bus === "music" && this.musicName !== name) return;
-          const handle = this.play2D(name, opts);
-          if (opts.loop && bus === "ambience" && this.ambienceName === name) this.ambience = handle;
-          if (opts.loop && bus === "music" && this.musicName === name) this.music = handle;
-        }, opts.loop ? 0 : 1600);
+        this._loadBuffer(name).then((loaded) => {
+          if (loaded && this.ready) this._play2DNow(name, opts, loaded);
+        });
         return null;
       }
+      return this._play2DNow(name, opts, buf);
+    }
+    _play2DNow(name, opts, buf) {
+      if (!this.ctx || !this.ready || !buf) return null;
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = !!opts.loop;
@@ -39800,13 +39790,19 @@ There is no procedure for what happens if you stay.`
       return handle;
     }
     play3D(name, position, opts = {}) {
-      if (!this.ctx) return null;
+      if (!this.ctx || !this.ready) return null;
       const buf = this._buffer(name);
       if (!buf) {
-        const p = new Vector3(position.x, position.y, position.z);
-        this._queuePlayback(name, `3d:${name}`, () => this.play3D(name, p, opts));
+        const pos = { x: position.x, y: position.y, z: position.z };
+        this._loadBuffer(name).then((loaded) => {
+          if (loaded && this.ready) this._play3DNow(name, pos, opts, loaded);
+        });
         return null;
       }
+      return this._play3DNow(name, position, opts, buf);
+    }
+    _play3DNow(name, position, opts, buf) {
+      if (!this.ctx || !this.ready || !buf) return null;
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = !!opts.loop;
@@ -39874,29 +39870,33 @@ There is no procedure for what happens if you stay.`
     }
     setAmbience(name, fade = 2.5) {
       if (!this.ready) return;
-      if (this.ambienceName === name) return;
+      if (this.ambienceName === name && (this.ambience || !name)) return;
       this.ambienceName = name;
       if (this.ambience) {
         this.ambience.stop(fade);
         this.ambience = null;
       }
       if (!name) return;
-      const buf = this._buffer(name);
-      if (!buf) return;
-      this.ambience = this.play2D(name, { loop: true, volume: 0.75, bus: "ambience", fadeIn: fade });
+      const start2 = (buf) => {
+        if (buf && this.ambienceName === name && !this.ambience) this.ambience = this._play2DNow(name, { loop: true, volume: 0.75, bus: "ambience", fadeIn: fade }, buf);
+      };
+      start2(this._buffer(name));
+      if (!this.ambience) this._loadBuffer(name).then(start2);
     }
     setMusic(name, fade = 3) {
       if (!this.ready) return;
-      if (this.musicName === name) return;
+      if (this.musicName === name && (this.music || !name)) return;
       this.musicName = name;
       if (this.music) {
         this.music.stop(fade);
         this.music = null;
       }
       if (!name) return;
-      const buf = this._buffer(name);
-      if (!buf) return;
-      this.music = this.play2D(name, { loop: true, volume: 0.65, bus: "music", fadeIn: fade });
+      const start2 = (buf) => {
+        if (buf && this.musicName === name && !this.music) this.music = this._play2DNow(name, { loop: true, volume: 0.65, bus: "music", fadeIn: fade }, buf);
+      };
+      start2(this._buffer(name));
+      if (!this.music) this._loadBuffer(name).then(start2);
     }
     sfx(name, opts = {}) {
       return this.play2D(name, { ...opts, bus: opts.bus || "sfx" });
@@ -39971,7 +39971,7 @@ There is no procedure for what happens if you stay.`
       s.inv.keys = { ...raw.inv.keys || {} };
       s.inv.evidence = { ...raw.inv.evidence || {} };
     }
-    if (!(s.inv.items.flashlight > 0)) {
+    if (!(Number(s.inv.items.flashlight) > 0)) {
       s.inv.items.flashlight = 1;
       s.player.flashlightOn = true;
     }
@@ -40672,7 +40672,7 @@ There is no procedure for what happens if you stay.`
       this._rayBusy = false;
       this.transitioning = false;
       st.player.health = 100;
-      st.player.flashlightOn = this.hasItem("flashlight") && st.player.battery > 0;
+      st.player.flashlightOn = !!(st.inv.items.flashlight > 0 && st.player.battery > 0);
       st.area = area2;
       try {
         this.loadArea(area2, { player: pos, fromCheckpoint: true });
@@ -42431,19 +42431,63 @@ There is no procedure for what happens if you stay.`
       }
     }
   };
-  var PBR_TEXTURES = {
-    asphalt: "asphalt_01",
-    concrete: "concrete_wall_007",
-    dirt: "forrest_ground_01",
-    grass: "forrest_ground_01"
-  };
   var Materials = class {
     constructor(renderer2) {
       this.renderer = renderer2;
       this.cache = /* @__PURE__ */ new Map();
       this.texCache = /* @__PURE__ */ new Map();
+      this.pbrCache = /* @__PURE__ */ new Map();
+      this.pbrTextureCache = /* @__PURE__ */ new Map();
       this.envMap = this.makeEnvMap();
       this.list = {};
+      this._loadPbrAssets();
+    }
+    _loadPbrAssets() {
+      const loader = new TextureLoader();
+      const assets = {
+        forest: "forrest_ground_01",
+        concrete: "concrete_wall_007",
+        asphalt: "asphalt_01"
+      };
+      const load = (path) => new Promise((resolve) => loader.load(path, resolve, void 0, () => resolve(null)));
+      for (const [surface, asset] of Object.entries(assets)) {
+        Promise.all([
+          load(`assets/textures/${asset}_diff_1k.jpg`),
+          load(`assets/textures/${asset}_nor_gl_1k.jpg`),
+          load(`assets/textures/${asset}_rough_1k.jpg`)
+        ]).then(([map, normal, roughness]) => {
+          if (!map || !normal || !roughness) return;
+          map.colorSpace = SRGBColorSpace;
+          normal.colorSpace = NoColorSpace;
+          roughness.colorSpace = NoColorSpace;
+          this.pbrCache.set(surface, { map, normal, roughness });
+          for (const material of this.cache.values()) {
+            if (material.userData?.pbrSurface === surface) this._applyPbr(material, surface, material.userData.pbrRepeat);
+          }
+        });
+      }
+    }
+    _applyPbr(material, surface, repeat = [1, 1]) {
+      const source = this.pbrCache.get(surface);
+      if (!source) return;
+      const key = `${surface}:${repeat[0]}:${repeat[1]}`;
+      let maps = this.pbrTextureCache.get(key);
+      if (!maps) {
+        const copy = (texture) => {
+          const result = texture.clone();
+          result.wrapS = result.wrapT = RepeatWrapping;
+          result.repeat.set(repeat[0], repeat[1]);
+          result.anisotropy = Math.min(8, this.renderer?.capabilities?.getMaxAnisotropy?.() || 8);
+          result.needsUpdate = true;
+          return result;
+        };
+        maps = { map: copy(source.map), normal: copy(source.normal), roughness: copy(source.roughness) };
+        this.pbrTextureCache.set(key, maps);
+      }
+      material.map = maps.map;
+      material.normalMap = maps.normal;
+      material.roughnessMap = maps.roughness;
+      material.needsUpdate = true;
     }
     makeEnvMap() {
       const faces = [];
@@ -42478,27 +42522,7 @@ There is no procedure for what happens if you stay.`
       (painters[name] || painters.concrete)(ctx, size, size);
       const map = texFromCanvas(c, repeat);
       const normal = texFromCanvas(heightToNormal(c, normalStrength), repeat, false);
-      let roughness = null;
-      const asset = PBR_TEXTURES[name];
-      if (asset) {
-        const loadInto = (texture, suffix) => {
-          const image = new Image();
-          image.onload = () => {
-            texture.image = image;
-            texture.needsUpdate = true;
-          };
-          image.src = `assets/textures/${asset}_${suffix}_1k.jpg`;
-        };
-        loadInto(map, "diff");
-        loadInto(normal, "nor_gl");
-        const roughCanvas = canvas(1, 1);
-        const roughCtx = roughCanvas.getContext("2d");
-        roughCtx.fillStyle = "#fff";
-        roughCtx.fillRect(0, 0, 1, 1);
-        roughness = texFromCanvas(roughCanvas, repeat, false);
-        loadInto(roughness, "rough");
-      }
-      const entry = { map, normal, roughness };
+      const entry = { map, normal };
       this.texCache.set(key, entry);
       return entry;
     }
@@ -42511,12 +42535,11 @@ There is no procedure for what happens if you stay.`
       const key = name + JSON.stringify(opts);
       if (this.cache.has(key)) return this.cache.get(key);
       const repeat = opts.repeat || [1, 1];
-      const { map, normal, roughness } = this.texture(name, repeat, opts.normalStrength ?? 1.2);
+      const { map, normal } = this.texture(name, repeat, opts.normalStrength ?? 1.2);
       let mat;
       const base = {
         map,
         normalMap: normal,
-        roughnessMap: roughness,
         normalScale: new Vector2(opts.normalScale ?? 0.55, opts.normalScale ?? 0.55),
         roughness: opts.roughness ?? 0.85,
         metalness: opts.metalness ?? 0,
@@ -42535,6 +42558,12 @@ There is no procedure for what happens if you stay.`
       }
       if (opts.side) mat.side = opts.side;
       mat.name = name;
+      const pbrSurface = name === "asphalt" ? "asphalt" : name === "dirt" || name === "grass" ? "forest" : name.startsWith("concrete") ? "concrete" : null;
+      if (pbrSurface) {
+        mat.userData.pbrSurface = pbrSurface;
+        mat.userData.pbrRepeat = repeat;
+        this._applyPbr(mat, pbrSurface, repeat);
+      }
       this.cache.set(key, mat);
       return mat;
     }
@@ -42584,6 +42613,175 @@ There is no procedure for what happens if you stay.`
     }
   };
 
+  // src/mobile_controls.js
+  var BUTTONS = [
+    ["interact", "USE", "Interact"],
+    ["light", "LIGHT", "Toggle flashlight"],
+    ["crouch", "CROUCH", "Toggle crouch"],
+    ["run", "RUN", "Hold to sprint"],
+    ["jump", "JUMP", "Jump"],
+    ["inventory", "BAG", "Open inventory"],
+    ["journal", "LOG", "Open journal"],
+    ["pause", "PAUSE", "Pause game"],
+    ["skip", "SKIP", "Skip cinematic"]
+  ];
+  function createMobileControls(game2, app2) {
+    if (!app2) return { update() {
+    } };
+    const root = document.createElement("div");
+    root.id = "touch-controls";
+    root.setAttribute("aria-label", "Touch controls");
+    root.innerHTML = `
+    <div class="touch-look" aria-hidden="true"></div>
+    <div class="touch-stick" role="application" aria-label="Movement joystick">
+      <span class="touch-stick-ring"></span><span class="touch-stick-knob"></span>
+    </div>
+    <div class="touch-actions">${BUTTONS.map(
+      ([action, label, title]) => `<button type="button" class="touch-button" data-action="${action}" aria-label="${title}" title="${title}">${label}</button>`
+    ).join("")}</div>`;
+    app2.appendChild(root);
+    const stick = root.querySelector(".touch-stick");
+    const knob = root.querySelector(".touch-stick-knob");
+    const look = root.querySelector(".touch-look");
+    const keys = /* @__PURE__ */ new Set();
+    const movementCodes = ["KeyA", "KeyD", "KeyW", "KeyS"];
+    let stickPointer = null;
+    let lookPointer = null;
+    let lastLook = null;
+    let wasActive = false;
+    const setKey = (code, down) => {
+      if (down) {
+        game2.keys.add(code);
+        keys.add(code);
+      } else if (keys.delete(code)) game2.keys.delete(code);
+    };
+    const clearTouchKeys = () => {
+      for (const code of movementCodes) {
+        if (keys.delete(code)) game2.keys.delete(code);
+      }
+    };
+    const resetStick = () => {
+      stickPointer = null;
+      clearTouchKeys();
+      knob.style.transform = "translate(-50%, -50%)";
+    };
+    const pointerEnd = (ev) => {
+      if (ev.pointerId === stickPointer) resetStick();
+      if (ev.pointerId === lookPointer) {
+        lookPointer = null;
+        lastLook = null;
+      }
+      if (ev.target?.dataset?.action === "run" || ev.currentTarget?.dataset?.action === "run") {
+        setKey("ShiftLeft", false);
+        ev.currentTarget?.classList.remove("held");
+      }
+    };
+    const updateStick = (ev) => {
+      const rect = stick.getBoundingClientRect();
+      const radius = Math.max(1, rect.width * 0.38);
+      const dx = ev.clientX - (rect.left + rect.width / 2);
+      const dy = ev.clientY - (rect.top + rect.height / 2);
+      const length = Math.hypot(dx, dy) || 1;
+      const scale = Math.min(1, radius / length);
+      const x = dx * scale, y = dy * scale;
+      knob.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+      const nx = x / radius, ny = y / radius;
+      setKey("KeyA", nx < -0.22);
+      setKey("KeyD", nx > 0.22);
+      setKey("KeyW", ny < -0.22);
+      setKey("KeyS", ny > 0.22);
+    };
+    stick.addEventListener("pointerdown", (ev) => {
+      if (!root.classList.contains("active")) return;
+      ev.preventDefault();
+      game2.ensureAudio();
+      stickPointer = ev.pointerId;
+      try {
+        stick.setPointerCapture(ev.pointerId);
+      } catch {
+      }
+      updateStick(ev);
+    });
+    stick.addEventListener("pointermove", (ev) => {
+      if (ev.pointerId !== stickPointer) return;
+      ev.preventDefault();
+      updateStick(ev);
+    });
+    stick.addEventListener("pointerup", pointerEnd);
+    stick.addEventListener("pointercancel", pointerEnd);
+    stick.addEventListener("lostpointercapture", pointerEnd);
+    look.addEventListener("pointerdown", (ev) => {
+      if (!root.classList.contains("active") || root.classList.contains("cinematic")) return;
+      ev.preventDefault();
+      game2.ensureAudio();
+      lookPointer = ev.pointerId;
+      lastLook = { x: ev.clientX, y: ev.clientY };
+      try {
+        look.setPointerCapture(ev.pointerId);
+      } catch {
+      }
+    });
+    look.addEventListener("pointermove", (ev) => {
+      if (ev.pointerId !== lookPointer || !lastLook || !game2.player) return;
+      ev.preventDefault();
+      const dx = ev.clientX - lastLook.x, dy = ev.clientY - lastLook.y;
+      lastLook = { x: ev.clientX, y: ev.clientY };
+      game2.player.look(dx, dy);
+    });
+    look.addEventListener("pointerup", pointerEnd);
+    look.addEventListener("pointercancel", pointerEnd);
+    look.addEventListener("lostpointercapture", pointerEnd);
+    const actions = {
+      interact: () => game2.onInteract(),
+      light: () => game2.player?.toggleFlashlight(),
+      crouch: () => game2.player?.toggleCrouch(),
+      jump: () => game2.player?.tryJump(),
+      inventory: () => game2.ui.openInventory(),
+      journal: () => game2.ui.openJournal("objectives"),
+      pause: () => game2.pause(),
+      skip: () => game2.skipCinematic()
+    };
+    root.querySelectorAll(".touch-button").forEach((button) => {
+      button.addEventListener("pointerdown", (ev) => {
+        if (!root.classList.contains("active")) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        game2.ensureAudio();
+        try {
+          button.setPointerCapture(ev.pointerId);
+        } catch {
+        }
+        const action = button.dataset.action;
+        if (action === "run") {
+          setKey("ShiftLeft", true);
+          button.classList.add("held");
+        } else {
+          actions[action]?.();
+        }
+      });
+      button.addEventListener("pointerup", pointerEnd);
+      button.addEventListener("pointercancel", pointerEnd);
+      button.addEventListener("lostpointercapture", pointerEnd);
+    });
+    const update = () => {
+      const modeAllowsControls = game2.mode === "playing" || game2.mode === "cinematic";
+      const active = !!game2.settings.mobileControls && modeAllowsControls && !game2.transitioning && !game2.ui.anyOpen() && !game2.puzzleUI.active;
+      const cinematic = active && game2.mode === "cinematic";
+      root.classList.toggle("active", active);
+      root.classList.toggle("cinematic", cinematic);
+      root.setAttribute("aria-hidden", active ? "false" : "true");
+      if (!active && wasActive) {
+        resetStick();
+        if (keys.has("ShiftLeft")) setKey("ShiftLeft", false);
+        lookPointer = null;
+        lastLook = null;
+      }
+      wasActive = active;
+    };
+    update();
+    return { element: root, update };
+  }
+
   // src/main.js
   var canvas2 = document.getElementById("game");
   var app = document.getElementById("app");
@@ -42620,11 +42818,13 @@ There is no procedure for what happens if you stay.`
     }
   }
   var game = new Game({ renderer, scene, camera, canvas: canvas2, audio, materials });
+  var mobileControls = createMobileControls(game, app);
   var HB = game.debug;
   HB.ready = false;
   HB.frames = 0;
   HB.bootError = bootError;
   HB.THREE = three_module_exports;
+  HB.content = { PUZZLES, OBJECTIVES, DOCUMENTS, RECORDINGS, ITEMS, ENDINGS, CINEMATICS, CHOICES, OBJECTIVE_MAP };
   HB.forceSolveAll = () => {
     const st = game.state;
     let n = 0;
@@ -42634,160 +42834,6 @@ There is no procedure for what happens if you stay.`
   };
   window.HB = HB;
   window.__game = game;
-  var touchControls = (() => {
-    const root = document.createElement("div");
-    root.id = "mobile-controls";
-    root.setAttribute("aria-label", "Touch game controls");
-    root.innerHTML = `<div class="touch-look" aria-label="Drag to look"><span>DRAG TO LOOK</span></div>
-      <div class="touch-stick" aria-label="Movement joystick"><div class="touch-stick-knob"></div></div>
-      <div class="touch-actions">
-        <button class="touch-btn" data-command="use" aria-label="Interact">USE</button>
-        <button class="touch-btn" data-command="flashlight" aria-label="Toggle flashlight">LIGHT</button>
-        <button class="touch-btn" data-command="crouch" aria-label="Toggle crouch">CROUCH</button>
-        <button class="touch-btn" data-command="run" aria-label="Hold to sprint">RUN</button>
-        <button class="touch-btn" data-command="jump" aria-label="Jump">JUMP</button>
-        <button class="touch-btn" data-command="inventory" aria-label="Open inventory">BAG</button>
-        <button class="touch-btn" data-command="journal" aria-label="Open journal">LOG</button>
-      </div>
-      <button class="touch-btn touch-pause" data-command="pause" aria-label="Pause game">II</button>
-      <button class="touch-btn touch-skip hidden" data-command="skip" aria-label="Skip cinematic">SKIP</button>`;
-    app.appendChild(root);
-    const stick = root.querySelector(".touch-stick");
-    const knob = root.querySelector(".touch-stick-knob");
-    const look = root.querySelector(".touch-look");
-    const pointerEvents = !!window.PointerEvent;
-    const startEvent = pointerEvents ? "pointerdown" : "touchstart";
-    const moveEvent = pointerEvents ? "pointermove" : "touchmove";
-    const endEvent = pointerEvents ? "pointerup" : "touchend";
-    const cancelEvent = pointerEvents ? "pointercancel" : "touchcancel";
-    const held = new Set();
-    let stickId = null;
-    let lookId = null;
-    let lookX = 0, lookY = 0;
-    const pointFor = (ev, id = null) => {
-      if (!ev.changedTouches) return id === null || ev.pointerId === id ? ev : null;
-      return [...ev.changedTouches].find((p) => id === null || p.identifier === id) || null;
-    };
-    const setKey = (code, on) => {
-      if (on) {
-        game.keys.add(code);
-        held.add(code);
-      } else {
-        game.keys.delete(code);
-        held.delete(code);
-      }
-    };
-    const clearStick = () => {
-      stickId = null;
-      for (const code of ["KeyW", "KeyA", "KeyS", "KeyD"]) setKey(code, false);
-      knob.style.transform = "translate(-50%,-50%)";
-    };
-    const clearInputs = () => {
-      for (const code of [...held]) game.keys.delete(code);
-      held.clear();
-      clearStick();
-      lookId = null;
-    };
-    const enabled = () => root.classList.contains("active");
-    const runCommand = (command) => {
-      game.ensureAudio();
-      if (command === "skip") game.skipCinematic();
-      else if (command === "use") game.onInteract();
-      else if (command === "flashlight") game.player?.toggleFlashlight();
-      else if (command === "crouch") game.player?.toggleCrouch();
-      else if (command === "jump") game.player?.tryJump();
-      else if (command === "inventory") {
-        game.keys.clear();
-        game.ui.openInventory();
-      } else if (command === "journal") {
-        game.keys.clear();
-        game.ui.openJournal("objectives");
-      } else if (command === "pause") game.pause();
-    };
-    for (const button of root.querySelectorAll(".touch-btn")) {
-      button.addEventListener(startEvent, (ev) => {
-        if (!enabled()) return;
-        const point = pointFor(ev);
-        if (!point) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        const command = button.dataset.command;
-        if (command === "run") {
-          setKey("ShiftLeft", true);
-          const id = pointerEvents ? point.pointerId : point.identifier;
-          const release = (up) => {
-            if (!pointFor(up, id)) return;
-            setKey("ShiftLeft", false);
-            window.removeEventListener(endEvent, release);
-            window.removeEventListener(cancelEvent, release);
-          };
-          window.addEventListener(endEvent, release, { passive: false });
-          window.addEventListener(cancelEvent, release, { passive: false });
-        } else runCommand(command);
-      }, { passive: false });
-      button.addEventListener("contextmenu", (ev) => ev.preventDefault());
-    }
-    stick.addEventListener(startEvent, (ev) => {
-      if (!enabled()) return;
-      const p = pointFor(ev);
-      if (!p) return;
-      ev.preventDefault();
-      stickId = pointerEvents ? p.pointerId : p.identifier;
-      try { if (pointerEvents) stick.setPointerCapture(stickId); } catch {}
-      updateStick(p.clientX, p.clientY);
-    }, { passive: false });
-    const updateStick = (x, y) => {
-      const rect = stick.getBoundingClientRect();
-      const radius = Math.min(rect.width, rect.height) * 0.34;
-      let dx = x - (rect.left + rect.width / 2), dy = y - (rect.top + rect.height / 2);
-      const len = Math.hypot(dx, dy);
-      if (len > radius) { dx *= radius / len; dy *= radius / len; }
-      knob.style.transform = `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
-      setKey("KeyA", dx < -radius * 0.2);
-      setKey("KeyD", dx > radius * 0.2);
-      setKey("KeyW", dy < -radius * 0.2);
-      setKey("KeyS", dy > radius * 0.2);
-    };
-    stick.addEventListener(moveEvent, (ev) => {
-      const p = pointFor(ev, stickId);
-      if (stickId === null || !p) return;
-      ev.preventDefault();
-      updateStick(p.clientX, p.clientY);
-    }, { passive: false });
-    stick.addEventListener(endEvent, (ev) => {
-      if (stickId !== null && pointFor(ev, stickId)) clearStick();
-    }, { passive: false });
-    stick.addEventListener(cancelEvent, clearStick, { passive: false });
-    look.addEventListener(startEvent, (ev) => {
-      if (!enabled() || ev.target.closest(".touch-btn")) return;
-      const p = pointFor(ev);
-      if (!p) return;
-      ev.preventDefault();
-      lookId = pointerEvents ? p.pointerId : p.identifier;
-      lookX = p.clientX; lookY = p.clientY;
-      try { if (pointerEvents) look.setPointerCapture(lookId); } catch {}
-    }, { passive: false });
-    look.addEventListener(moveEvent, (ev) => {
-      const p = pointFor(ev, lookId);
-      if (lookId === null || !p || !game.player || game.mode !== "playing") return;
-      ev.preventDefault();
-      const dx = p.clientX - lookX, dy = p.clientY - lookY;
-      lookX = p.clientX; lookY = p.clientY;
-      game.player.look(dx, dy);
-    }, { passive: false });
-    const endLook = (ev) => { if (lookId !== null && pointFor(ev, lookId)) lookId = null; };
-    look.addEventListener(endEvent, endLook, { passive: false });
-    look.addEventListener(cancelEvent, endLook, { passive: false });
-    return {
-      sync() {
-        const show = !!game.settings.mobileControls && (game.mode === "playing" || game.mode === "cinematic") && !game.ui.anyOpen() && !game.puzzleUI.active && !game.transitioning;
-        if (!show && (held.size || stickId !== null || lookId !== null)) clearInputs();
-        root.classList.toggle("active", show);
-        root.classList.toggle("cinematic", show && game.mode === "cinematic");
-        root.querySelector(".touch-skip").classList.toggle("hidden", !show || game.mode !== "cinematic");
-      }
-    };
-  })();
   game.requestLock = () => {
     if (!renderer || !canvas2.requestPointerLock || game.settings.mobileControls) return;
     if (document.pointerLockElement === canvas2) return;
@@ -42815,7 +42861,6 @@ There is no procedure for what happens if you stay.`
   });
   document.addEventListener("pointerlockerror", () => {
   });
-  app.addEventListener(pointerEvents ? "pointerdown" : "touchstart", () => game.ensureAudio(), { capture: true, passive: true });
   canvas2.addEventListener("mousedown", (ev) => {
     game.ensureAudio();
     if (ev.button !== 0) return;
@@ -42825,9 +42870,9 @@ There is no procedure for what happens if you stay.`
       return;
     }
   });
-  app.addEventListener("mousedown", (ev) => {
-    game.ensureAudio();
-  }, { capture: true, passive: true });
+  var audioUnlockEvent = window.PointerEvent ? "pointerdown" : "touchstart";
+  app.addEventListener(audioUnlockEvent, () => game.ensureAudio(), { capture: true, passive: true });
+  app.addEventListener("mousedown", () => game.ensureAudio(), { capture: true, passive: true });
   window.addEventListener("mousemove", (ev) => {
     if (document.pointerLockElement !== canvas2) return;
     if (game.mode !== "playing" || game.ui.anyOpen() || game.puzzleUI.active || game.transitioning) return;
@@ -42949,13 +42994,13 @@ There is no procedure for what happens if you stay.`
     if (!renderer) return;
     try {
       game.update(dt);
+      mobileControls.update();
     } catch (e) {
       if (errLogged < 8) {
         errLogged++;
         console.error("frame update error", e);
       }
     }
-    touchControls.sync();
     try {
       renderer.render(scene, camera);
     } catch (e) {
