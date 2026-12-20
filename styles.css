@@ -387,6 +387,29 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;heigh
 ::-webkit-scrollbar-thumb{background:rgba(217,211,195,.15)}
 ::-webkit-scrollbar-thumb:hover{background:rgba(217,211,195,.28)}
 
+/* Softer vignette preserves atmosphere without hiding playable detail. */
+#fx-vignette{z-index:60;background:radial-gradient(ellipse at center,transparent 44%,rgba(0,0,0,.24) 76%,rgba(0,0,0,.72) 100%)}
+
+/* Optional touch UI; JavaScript enables it only in play/cinematics when selected. */
+#touch-controls{position:absolute;inset:0;z-index:80;display:none;pointer-events:none;touch-action:none;font-family:var(--sans)}
+#touch-controls.active{display:block}
+.touch-look{position:absolute;top:12%;right:0;bottom:10%;width:60%;pointer-events:auto;touch-action:none}
+.touch-stick{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:136px;height:136px;pointer-events:auto;touch-action:none}
+.touch-stick-ring,.touch-stick-knob{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)}
+.touch-stick-ring{width:100%;height:100%;background:rgba(8,10,10,.34);border:1px solid rgba(217,211,195,.28);box-shadow:inset 0 0 22px rgba(0,0,0,.24);backdrop-filter:blur(3px)}
+.touch-stick-knob{width:47%;height:47%;background:rgba(195,164,104,.26);border:1px solid rgba(217,211,195,.54);box-shadow:0 3px 16px rgba(0,0,0,.38)}
+.touch-actions{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,minmax(44px,54px));gap:7px;pointer-events:auto}
+.touch-button{min-height:44px;padding:5px 3px;border:1px solid rgba(217,211,195,.38);border-radius:7px;background:rgba(6,8,8,.66);color:#e1d8c6;font-size:8px;font-weight:500;letter-spacing:.08em;text-shadow:0 1px 3px #000;box-shadow:0 4px 14px rgba(0,0,0,.36);backdrop-filter:blur(5px);touch-action:none;user-select:none;-webkit-user-select:none}
+.touch-button:active,.touch-button.held{background:rgba(195,164,104,.42);border-color:rgba(230,205,155,.8)}
+#touch-controls.cinematic .touch-look,#touch-controls.cinematic .touch-stick,#touch-controls.cinematic .touch-button:not([data-action="skip"]){display:none}
+#touch-controls.cinematic .touch-actions{grid-template-columns:1fr;right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom))}
+.touch-button[data-action="skip"]{min-width:72px;min-height:48px}
+@media (max-width:420px){
+  .touch-stick{width:120px;height:120px}
+  .touch-actions{grid-template-columns:repeat(3,minmax(40px,48px));gap:6px}
+  .touch-button{min-height:42px;font-size:7px}
+}
+
 @media (max-width:1000px){
   #title-screen{padding:24px 26px}
   .title-content{gap:30px}
