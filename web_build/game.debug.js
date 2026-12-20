@@ -36069,6 +36069,9 @@ There is no procedure for what happens if you stay.`
     const undulation = Math.max(0, Math.sin(localZ * 0.035 + side * 0.052)) * t * 2.6;
     return -0.06 + Math.max(0, height * t * ridge + undulation);
   }
+  function valleyHeightAt(x, z, opts = {}) {
+    return valleyHeight(x, z, opts);
+  }
   function addValleySides(W, opts = {}) {
     const maxX = opts.maxX ?? 72;
     const halfLength = opts.halfLength ?? 70;
@@ -36129,9 +36132,10 @@ There is no procedure for what happens if you stay.`
     trunkGeo.translate(0, 0.5, 0);
     const trunkMat = new MeshStandardMaterial({ color: 4010022, roughness: 1 });
     const trunk = new InstancedMesh(trunkGeo, trunkMat, count);
-    trunk.castShadow = true;
-    trunk.receiveShadow = true;
-    const trunkScale = new Vector3(), position = new Vector3(), quaternion = new Quaternion(), matrix = new Matrix4();
+    const castShadow = opts.castShadow ?? true;
+    trunk.castShadow = castShadow;
+    trunk.receiveShadow = castShadow;
+    const trunkScale = new Vector3(), position = new Vector3(), quaternion = new Quaternion(), matrix = new Matrix4(), instanceColor = new Color();
     for (let i = 0; i < count; i++) {
       const t = trees[i];
       position.set(t.x, t.y, t.z);
@@ -36143,7 +36147,7 @@ There is no procedure for what happens if you stay.`
     trunk.computeBoundingSphere();
     W.group.add(trunk);
     const cone = new ConeGeometry(1, 1, 7, 1);
-    const palette = [2308142, 2834484, 3492154];
+    const palette = [2769458, 3494203, 4217666];
     const tiers = [
       { r: 0.57, cy: 0.42, hy: 0.56 },
       { r: 0.46, cy: 0.61, hy: 0.5 },
@@ -36152,8 +36156,8 @@ There is no procedure for what happens if you stay.`
     ];
     for (let tier = 0; tier < tiers.length; tier++) {
       const mesh = new InstancedMesh(cone, new MeshStandardMaterial({ color: 16777215, roughness: 0.97 }), count);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = castShadow;
       const cfg = tiers[tier];
       for (let i = 0; i < count; i++) {
         const t = trees[i];
@@ -36162,7 +36166,71 @@ There is no procedure for what happens if you stay.`
         trunkScale.set(t.s * cfg.r, scale, t.s * cfg.r);
         matrix.compose(position, quaternion, trunkScale);
         mesh.setMatrixAt(i, matrix);
-        mesh.setColorAt(i, new Color(palette[(t.color + tier) % palette.length]));
+        mesh.setColorAt(i, instanceColor.setHex(palette[(t.color + tier) % palette.length]));
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      W.group.add(mesh);
+    }
+    return trees.length;
+  }
+  function addBroadleafRidge(W, opts = {}) {
+    const count = Math.max(0, Math.floor(opts.count ?? 90));
+    if (!count) return 0;
+    const random = rng(opts.seed ?? 91827);
+    const floorEdge = opts.floorEdge ?? 29, peakAt = opts.peakAt ?? 76;
+    const minZ = opts.minZ ?? -61, maxZ = opts.maxZ ?? 41, centerZ = opts.centerZ ?? -10;
+    const heightOpts = { floorEdge, peakAt, maxHeight: opts.maxHeight ?? 39, centerZ };
+    const trees = [];
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 ? 1 : -1;
+      const x = side * (floorEdge + 2.8 + random() * Math.max(1, peakAt - floorEdge - 11));
+      const z = minZ + 2 + random() * (maxZ - minZ - 4);
+      const h = 5.6 + random() * 3.8;
+      trees.push({ x, z, y: Math.max(0, valleyHeight(x, z, heightOpts)), h, s: 0.78 + random() * 0.48, color: Math.floor(random() * 4) });
+    }
+    const castShadow = opts.castShadow ?? false;
+    const trunkGeo = new CylinderGeometry(0.1, 0.17, 1, 7);
+    trunkGeo.translate(0, 0.5, 0);
+    const trunkMat = new MeshStandardMaterial({ color: 4469801, roughness: 1 });
+    const trunk = new InstancedMesh(trunkGeo, trunkMat, count);
+    trunk.castShadow = castShadow;
+    trunk.receiveShadow = castShadow;
+    const scaleV = new Vector3(), position = new Vector3(), quaternion = new Quaternion(), matrix = new Matrix4();
+    for (let i = 0; i < count; i++) {
+      const t = trees[i];
+      position.set(t.x, t.y, t.z);
+      scaleV.set(1, t.h * 0.62, 1);
+      matrix.compose(position, quaternion, scaleV);
+      trunk.setMatrixAt(i, matrix);
+    }
+    trunk.instanceMatrix.needsUpdate = true;
+    trunk.computeBoundingSphere();
+    W.group.add(trunk);
+    const canopyGeo = new IcosahedronGeometry(1, 1);
+    const canopyMat = new MeshStandardMaterial({ color: 16777215, roughness: 0.98 });
+    const palette = [2967091, 3690810, 4414526, 5137732];
+    const axis = new Vector3(0, 1, 0), instanceColor = new Color();
+    const clusters = [
+      { x: 0, z: 0, cy: 0.68, sx: 0.34, sy: 0.34, sz: 0.32 },
+      { x: -0.24, z: 0.04, cy: 0.58, sx: 0.29, sy: 0.25, sz: 0.28 },
+      { x: 0.25, z: 0.02, cy: 0.59, sx: 0.29, sy: 0.26, sz: 0.28 },
+      { x: 0.02, z: -0.2, cy: 0.61, sx: 0.27, sy: 0.25, sz: 0.29 },
+      { x: 0.02, z: 0.2, cy: 0.62, sx: 0.27, sy: 0.25, sz: 0.29 }
+    ];
+    for (let cluster = 0; cluster < clusters.length; cluster++) {
+      const cfg = clusters[cluster];
+      const mesh = new InstancedMesh(canopyGeo, canopyMat, count);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = castShadow;
+      for (let i = 0; i < count; i++) {
+        const t = trees[i];
+        position.set(t.x + cfg.x * t.h * t.s, t.y + t.h * cfg.cy, t.z + cfg.z * t.h * t.s);
+        quaternion.setFromAxisAngle(axis, (i * 1.618 + cluster * 0.73) % (Math.PI * 2));
+        scaleV.set(t.h * cfg.sx * t.s, t.h * cfg.sy * t.s, t.h * cfg.sz * t.s);
+        matrix.compose(position, quaternion, scaleV);
+        mesh.setMatrixAt(i, matrix);
+        mesh.setColorAt(i, instanceColor.setHex(palette[(t.color + cluster) % palette.length]));
       }
       mesh.instanceMatrix.needsUpdate = true;
       mesh.computeBoundingSphere();
@@ -36190,6 +36258,7 @@ There is no procedure for what happens if you stay.`
       const x = region.x + (random() - 0.5) * region.w;
       const z = region.z + (random() - 0.5) * region.d;
       if (region.keepOut?.(x, z)) continue;
+      const groundY = region.heightAt ? region.heightAt(x, z) : 0;
       const group = Math.floor(random() * palette.length);
       const blades = 4 + Math.floor(random() * 5);
       const scale = region.scale ?? 1;
@@ -36204,13 +36273,13 @@ There is no procedure for what happens if you stay.`
         const bx = x + ox, bz = z + oz;
         verts.push(
           bx - dz * width,
-          0.012,
+          groundY + 0.012,
           bz + dx * width,
           bx + dx * lean,
-          0.012 + len,
+          groundY + 0.012 + len,
           bz + dz * lean,
           bx + dz * width,
-          0.012,
+          groundY + 0.012,
           bz - dx * width
         );
       }
@@ -36256,14 +36325,14 @@ There is no procedure for what happens if you stay.`
     kicker: "AREA I",
     surface: "gravel",
     env: {
-      sky: 461840,
-      fog: 726298,
-      fogDensity: 0.023,
+      sky: 527890,
+      fog: 1055263,
+      fogDensity: 0.02,
       ambience: "amb_rain",
       music: null,
       rain: 1,
-      hemi: { sky: 6124944, ground: 1383188, intensity: 0.62 },
-      moon: { color: 10730968, intensity: 1.15, dir: [-0.35, -1, -0.28], shadowExtent: 42 }
+      hemi: { sky: 7375264, ground: 2107421, intensity: 0.82 },
+      moon: { color: 12045794, intensity: 1.32, dir: [-0.35, -1, -0.28], shadowExtent: 42 }
     },
     spawn: { x: -2.5, z: 29.2, yaw: 0 },
     vehicles: [
@@ -36289,13 +36358,17 @@ There is no procedure for what happens if you stay.`
     build(W, game2) {
       seedRng(20261017);
       const P = W.props;
+      const valley = { floorEdge: 16.5, peakAt: 59, height: 34, centerZ: -12 };
       const keep = [];
       const add = (o) => {
         if (o) keep.push({ x: o.x, z: o.z });
         return o;
       };
-      W.addBox(0, -0.2, -12, 34, 0.2, 94, "dirt", { tile: 4, matOpts: { color: 7305838, repeat: [1, 1], roughness: 0.95 } });
-      addValleySides(W, { maxX: 78, halfLength: 75, floorEdge: 16.5, peakAt: 59, height: 34, centerZ: -12, color: 4870984 });
+      W.addBox(0, -0.2, -12, 34, 0.2, 170, "dirt", { tile: 4, matOpts: { color: 7832179, repeat: [1, 1], roughness: 0.95 } });
+      addValleySides(W, { maxX: 78, halfLength: 85, ...valley, color: 4870984 });
+      W.groundHeightAt = (x, z) => Math.max(0, valleyHeightAt(x, z, valley));
+      addPineRidge(W, { count: 280, seed: 771933, ...valley, maxHeight: 34, minZ: -92, maxZ: 68, castShadow: false });
+      addBroadleafRidge(W, { count: 150, seed: 436119, ...valley, maxHeight: 34, minZ: -92, maxZ: 68, castShadow: false });
       for (const [x, z, w, d, c] of [
         [-9, 16, 11, 16, 5596492],
         [10, 8, 10, 18, 5136200],
@@ -36320,8 +36393,6 @@ There is no procedure for what happens if you stay.`
       add(doc(W, "d_postcard", 4.25, 1.02, 25.15, 0.3));
       W.addLabel("THE HOLLOW BELOW", 0, 2.3, 31.2, 4.4, 1, 0, { bg: false, size: 58, color: "#b9b09b" });
       P.signPost(-3.2, 23.6, 0.08, "BLACKRIDGE VALLEY\nPOP. 214 \u2014 INC. 1883", { w: 2.2, boardH: 0.8, size: 34 });
-      W.addBox(-2.4, 0, 19.5, 2, 0.12, 0.16, "grate", { rotY: 0.5, tile: 1 });
-      W.addBox(-2.9, 0, 19.9, 0.12, 0.95, 0.12, "rust", { tile: 1 });
       P.crate(5.8, 27.6, 0.65, 0.3, "wood");
       P.rocks(-5.6, 28.4, 0.9, 3);
       keep.push({ x: 3.2, z: 24 }, { x: -3.2, z: 23.6 }, { x: 5.8, z: 27.6 }, { x: 4, z: 25.6 });
@@ -36387,8 +36458,6 @@ There is no procedure for what happens if you stay.`
       }
       W.addDoor({ id: "sluice_gate", x: 0, z: -21.5, width: 2.7, orient: "x", kind: "metal", locked: true, puzzle: "p_sluice_valves", name: "sluice gate", height: 2.3 });
       for (const sx of [-1, 1]) W.addBox(sx * 1.45, 0, -21.5, 0.22, 2.6, 0.3, "rust", { tile: 1, collider: true, tag: "wall" });
-      W.addPhysBox(-8.35, 0, -21.5, 13.3, 4, 5.6, { noAI: true, tag: "wall" });
-      W.addPhysBox(8.35, 0, -21.5, 13.3, 4, 5.6, { noAI: true, tag: "wall" });
       W.addBox(5.3, 0, -17.65, 0.9, 1, 0.6, "rust", { tile: 1.1, collider: true, tag: "furniture" });
       add(puzzlePanel(W, "p_sluice_valves", 5.3, 1.2, -17.3, { rotY: 0, w: 0.58, h: 0.4, d: 0.14, color: 4277308, emissive: 7315381, screen: true, sw: 0.3, sh: 0.12, prompt: "Operate sluice gate", name: "sluice control console" }));
       W.addLabel("SLUICE GATE 9", 5.3, 2.25, -17.5, 2, 0.42, 0, { bg: false, size: 44, color: "#c9c1ac" });
@@ -36439,22 +36508,22 @@ There is no procedure for what happens if you stay.`
           }, 4300);
         }
       });
-      W.addPhysBox(-15.4, 0, -13, 0.6, 6, 92, { noAI: true, tag: "wall" });
-      W.addPhysBox(15.4, 0, -13, 0.6, 6, 92, { noAI: true, tag: "wall" });
-      W.addPhysBox(0, 0, 32.6, 31, 6, 0.6, { noAI: true, tag: "wall" });
-      W.addPhysBox(0, 0, -57.6, 31, 6, 0.6, { noAI: true, tag: "wall" });
+      W.addPhysBox(-77.5, 0, -12, 1.2, 58, 170, { noAI: true, tag: "wall" });
+      W.addPhysBox(77.5, 0, -12, 1.2, 58, 170, { noAI: true, tag: "wall" });
+      W.addPhysBox(0, 0, 73.2, 155, 58, 1.2, { noAI: true, tag: "wall" });
+      W.addPhysBox(0, 0, -97.2, 155, 58, 1.2, { noAI: true, tag: "wall" });
       W.walkRects.push(
         { x: 0, z: 6, w: 30, d: 52 },
         { x: 0, z: -39.5, w: 30, d: 35 },
         { x: 0, z: -21.5, w: 3, d: 4.2 }
       );
-      const nearTrail = (x, z) => Math.abs(x) < 3.4 && z > -57 && z < 32 || Math.hypot(x + 2.2, z + 10.4) < 2.4 || Math.abs(z - 2) < 1.6 && x > -11 && x < 0 || Math.abs(z + 17.2) < 2.4 && x > 2 && x < 8;
+      const nearTrail = (x, z) => Math.abs(x) < 3.4 && z > -95 && z < 71 || Math.hypot(x + 2.2, z + 10.4) < 2.4 || Math.abs(z - 2) < 1.6 && x > -11 && x < 0 || Math.abs(z + 17.2) < 2.4 && x > 2 && x < 8;
       const inClearArea = (x, z) => Math.hypot(x - 0, z - 26.5) < 8.5 || x > -9.5 && x < 3 && z > -19 && z < -8.8 || Math.hypot(x + 11.5, z + 4.5) < 6.6 || Math.hypot(x - 5.2, z + 17.6) < 3.8 || Math.abs(x) < 5 && z < -38.5 || Math.abs(x) < 6 && z < -47 || Math.abs(z + 21.5) < 4.2;
       seedRng(771933);
       let placed = 0;
-      for (let i = 0; i < 420 && placed < 132; i++) {
+      for (let i = 0; i < 950 && placed < 210; i++) {
         const x = -14.6 + Math.random() * 29.2;
-        const z = -57 + Math.random() * 88.5;
+        const z = -92 + Math.random() * 160;
         if (nearTrail(x, z) || inClearArea(x, z) || !clearOf(keep, x, z, 2.1)) continue;
         const s = 0.78 + Math.random() * 0.55;
         P.tree(x, z, s, i, { collider: true });
@@ -36488,8 +36557,8 @@ There is no procedure for what happens if you stay.`
           P.tree(x, z, s, x * 3, { collider: true });
         }
       }
-      for (let i = 0; i < 46; i++) {
-        const x = -13.5 + Math.random() * 27, z = -55 + Math.random() * 85;
+      for (let i = 0; i < 82; i++) {
+        const x = -13.5 + Math.random() * 27, z = -91 + Math.random() * 158;
         if (nearTrail(x, z) || inClearArea(x, z) || !clearOf(keep, x, z, 1.2)) continue;
         if (i % 5 === 0) P.rocks(x, z, 0.7 + Math.random() * 0.3, 2);
         else P.bush(x, z, 0.7 + Math.random() * 0.6);
@@ -36516,12 +36585,15 @@ There is no procedure for what happens if you stay.`
         }
         P.bush(x, z, 1.4);
       }
-      addGrassFields(W, [{ x: 0, z: -12, w: 29, d: 86, tufts: 1, keepOut: (x, z) => nearTrail(x, z) || inClearArea(x, z) }], { tufts: 520, seed: 771933 });
+      addGrassFields(W, [
+        { x: 0, z: -12, w: 29, d: 166, tufts: 1, heightAt: W.groundHeightAt, keepOut: (x, z) => nearTrail(x, z) || inClearArea(x, z) },
+        { x: 0, z: -12, w: 118, d: 166, tufts: 1.2, heightAt: W.groundHeightAt, keepOut: (x, z) => nearTrail(x, z) || inClearArea(x, z) }
+      ], { tufts: 2600, seed: 771933, palette: [5464903, 6845266, 4609852, 7568217] });
       W.mapRect(0, 26, 15, 13, "#2a3424", "Trailhead");
       W.mapRect(0, 4, 2.8, 62, "#3b3a2c", "Forest Trail");
       W.mapRect(0, -31, 2.6, 14, "#3b3a2c", "");
       W.mapRect(0, 26, 0.1, 0.1, "#000000", "");
-      W.setMapBounds(-16, 16, -58, 33);
+      W.setMapBounds(-78, 78, -98, 74);
       return { spawn: { ...this.spawn } };
     },
     sync(W, game2) {
@@ -36551,14 +36623,14 @@ There is no procedure for what happens if you stay.`
     kicker: "AREA II",
     surface: "gravel",
     env: {
-      sky: 329740,
-      fog: 659735,
-      fogDensity: 0.024,
+      sky: 527633,
+      fog: 923420,
+      fogDensity: 0.021,
       ambience: "amb_town",
       music: null,
       rain: 0.85,
-      hemi: { sky: 5400701, ground: 1316890, intensity: 0.58 },
-      moon: { color: 10467538, intensity: 1.05, dir: [0.32, -1, -0.22], shadowExtent: 46 }
+      hemi: { sky: 7046040, ground: 2106660, intensity: 0.76 },
+      moon: { color: 11585244, intensity: 1.24, dir: [0.32, -1, -0.22], shadowExtent: 46 }
     },
     spawn: { x: 0, z: 36, yaw: 0 },
     vehicles: [
@@ -36587,6 +36659,7 @@ There is no procedure for what happens if you stay.`
     build(W, game2) {
       seedRng(18541103);
       const P = W.props;
+      const valley = { floorEdge: 29, peakAt: 76, height: 39, centerZ: -10 };
       const rawRoom = W.room.bind(W);
       W.room = (cfg) => {
         const room = rawRoom(cfg);
@@ -36603,10 +36676,11 @@ There is no procedure for what happens if you stay.`
         const entry = W.addPointLight(hx, 5.55, hz, color, 3.2, 22, {});
         lamps.push({ ...entry, em, dim: 3.2, on: 24 });
       };
-      W.addBox(0, -0.25, -8, 66, 0.25, 116, "dirt", { tile: 5, matOpts: { color: 4541255, roughness: 1, repeat: [1, 1] } });
+      W.addBox(0, -0.25, -10, 66, 0.25, 172, "dirt", { tile: 5, matOpts: { color: 5199696, roughness: 1, repeat: [1, 1] } });
       W.addBox(0, 0, -9, 8.4, 0.02, 102, "asphalt", { tile: 3.2, matOpts: { color: 2895924, repeat: [1, 1] } });
       for (const sx of [-6.2, 6.2]) W.addBox(sx, 0, -9, 3.4, 0.035, 102, "concrete", { tile: 2.2, matOpts: { color: 6251618, repeat: [1, 1] } });
-      addValleySides(W, { maxX: 100, halfLength: 86, floorEdge: 29, peakAt: 76, height: 39, centerZ: -10, color: 4542025 });
+      addValleySides(W, { maxX: 100, halfLength: 86, ...valley, color: 4542025 });
+      W.groundHeightAt = (x, z) => Math.max(0, valleyHeightAt(x, z, valley));
       for (const side of [-1, 1]) {
         addRoadRibbon(W, [
           { x: side * 8, z: 41 },
@@ -37004,10 +37078,10 @@ There is no procedure for what happens if you stay.`
           }, 3900);
         }
       });
-      W.addPhysBox(-31.5, 0, -8, 1, 8, 116, { noAI: true, tag: "wall" });
-      W.addPhysBox(31.5, 0, -8, 1, 8, 116, { noAI: true, tag: "wall" });
-      W.addPhysBox(0, 0, 43.2, 64, 8, 1, { noAI: true, tag: "wall" });
-      W.addPhysBox(0, 0, -64.6, 64, 8, 1, { noAI: true, tag: "wall" });
+      W.addPhysBox(-99, 0, -10, 1.2, 66, 172, { noAI: true, tag: "wall" });
+      W.addPhysBox(99, 0, -10, 1.2, 66, 172, { noAI: true, tag: "wall" });
+      W.addPhysBox(0, 0, 75.2, 198, 66, 1.2, { noAI: true, tag: "wall" });
+      W.addPhysBox(0, 0, -95.2, 198, 66, 1.2, { noAI: true, tag: "wall" });
       W.walkRects.push(
         { x: 0, z: -8, w: 10.2, d: 100 },
         { x: -6.6, z: -8, w: 3, d: 94 },
@@ -37021,7 +37095,14 @@ There is no procedure for what happens if you stay.`
         W.addBox(x, 0, z, 0.3, 0.95, 0.3, "rust", { tile: 0.9, collider: true, tag: "post" });
         W.addBox(x, 0.82, z, 0.22, 0.14, 0.22, W.simple(16756816, { emissive: 16751162, emissiveIntensity: 1.4 }), { tile: 0.5 });
       }
-      addPineRidge(W, { count: 116, seed: 18541103, floorEdge: 29, peakAt: 76, maxHeight: 39, centerZ: -10, minZ: -61, maxZ: 41 });
+      addPineRidge(W, { count: 250, seed: 18541103, ...valley, maxHeight: 39, minZ: -91, maxZ: 71, castShadow: false });
+      addBroadleafRidge(W, { count: 145, seed: 967243, ...valley, maxHeight: 39, minZ: -91, maxZ: 71, castShadow: false });
+      const relayY = W.groundHeightAt(69, -10);
+      W.addBox(69, relayY, -10, 0.24, 7.8, 0.24, "rust", { tile: 1.2, collider: true, tag: "post" });
+      W.addBox(69, relayY + 6.4, -10, 3, 0.14, 0.14, "metal", { tile: 0.8 });
+      W.addBox(69, relayY + 7.55, -10, 0.34, 0.42, 0.34, W.simple(16736597, { emissive: 16728373, emissiveIntensity: 1.5 }));
+      W.addPointLight(69, relayY + 7.9, -10, 16737368, 2.2, 15, { flicker: true, mode: "buzz", speed: 3.7 });
+      W.addLabel("RIDGE RELAY", 69, relayY + 9.1, -10, 3.2, 0.42, 0, { bg: true, size: 38, color: "#d3c7a8" });
       const buildingFootprints = [
         [-14.5, 20, 12, 11],
         [-15, 4, 8, 6.5],
@@ -37036,12 +37117,13 @@ There is no procedure for what happens if you stay.`
       ];
       addGrassFields(W, [{
         x: 0,
-        z: -8,
-        w: 58,
-        d: 102,
+        z: -10,
+        w: 180,
+        d: 164,
         tufts: 1,
+        heightAt: W.groundHeightAt,
         keepOut: (x, z) => Math.abs(x) < 8.15 || Math.abs(Math.abs(x) - 29) < 2.2 || Math.abs(x - 11) < 4.2 && z > 29 && z < 42 || buildingFootprints.some(([bx, bz, bw, bd]) => Math.abs(x - bx) < bw / 2 + 0.65 && Math.abs(z - bz) < bd / 2 + 0.65)
-      }], { tufts: 330, seed: 892744, palette: [4541497, 5593414, 4016441, 6119499] });
+      }], { tufts: 2200, seed: 892744, palette: [5003071, 6449483, 4280123, 7370324] });
       W.mapRect(0, -8, 8.2, 102, "#2b2f33", "Main Street");
       W.mapRect(0, 36, 34, 13, "#262b2a", "South Entrance");
       W.mapRect(0, -55.5, 34, 16, "#252725", "Mine Head");
@@ -37052,7 +37134,7 @@ There is no procedure for what happens if you stay.`
       W.mapRect(-15, -5, 8, 7, "#3a2c3a", "");
       W.mapRect(-15, -14, 7.5, 6, "#2b2c28", "");
       W.mapRect(16.5, 36, 7, 7, "#3b3629", "");
-      W.setMapBounds(-32, 32, -66, 44);
+      W.setMapBounds(-100, 100, -96, 76);
       return { spawn: { ...this.spawn } };
     },
     sync(W, game2) {
@@ -38605,7 +38687,8 @@ There is no procedure for what happens if you stay.`
         const r = (1.9 - i * 0.36) * s, th = (2.6 - i * 0.25) * s;
         const g = new ConeGeometry(r, th, 8, 1, false);
         const mat = ww.mats.get(i % 2 ? "bark" : "bark", { color: 2241311, roughness: 0.95, repeat: [1, 1], envMapIntensity: 0.05 });
-        const fol = this._foliageMat();
+        const tone = Math.abs(Math.floor(Number(kind) + x * 0.71 + z * 0.13)) % 4;
+        const fol = this._foliageMat(tone);
         g.rotateY((i * 1.3 + x) % 6.28);
         g.translate(x, h * 0.34 + i * (h * 0.145), z);
         ww._batched(fol, g);
@@ -38615,9 +38698,9 @@ There is no procedure for what happens if you stay.`
         ww.colliders.push(new AABBsimple(x - rr, x + rr, z - rr, z + rr));
       }
     }
-    _foliageMat() {
-      if (!this._fol) this._fol = this.w.mats.simple(1451290, { roughness: 0.95, envMapIntensity: 0.04 });
-      return this._fol;
+    _foliageMat(variant = 0) {
+      if (!this._foliageMats) this._foliageMats = [2637099, 3229743, 3821877, 4348475].map((color) => this.w.mats.simple(color, { roughness: 0.95, envMapIntensity: 0.04 }));
+      return this._foliageMats[(Math.floor(variant) % this._foliageMats.length + this._foliageMats.length) % this._foliageMats.length];
     }
     bush(x, z, s = 1) {
       const ww = this.w;
@@ -40668,21 +40751,29 @@ There is no procedure for what happens if you stay.`
         if (moved < Math.hypot(this.vel.x, this.vel.y) * dt * 0.25 && inputLen > 0) {
         }
       }
-      if (!this.hiding) {
+      if (!this.hiding && !this.inVehicle) {
+        const floorY = g.world?.groundHeightAt ? Math.max(0, g.world.groundHeightAt(p.x, p.z)) : 0;
         if (!this.grounded || this.vy > 0) {
           this.vy -= 17 * dt;
           p.y += this.vy * dt;
-          if (p.y <= 0) {
+          if (p.y <= floorY) {
             if (this.vy < -1.5) {
               this.dip = Math.min(0.16, -this.vy * 0.022);
               g.makeNoise(p, 5.2, "land");
               g.audio.sfx("step_concrete_1", { volume: 0.5, rate: 0.7 });
             }
-            p.y = 0;
+            p.y = floorY;
             this.vy = 0;
             this.grounded = true;
           }
-        } else this.grounded = true;
+        } else if (floorY < p.y - 0.45) {
+          this.grounded = false;
+          this.vy = 0;
+        } else {
+          p.y = floorY;
+          this.vy = 0;
+          this.grounded = true;
+        }
       }
       const realSpeed = Math.hypot(this.vel.x, this.vel.y);
       this.moving = realSpeed > 0.4 && inputLen > 0;
@@ -43368,9 +43459,12 @@ There is no procedure for what happens if you stay.`
           object.receiveShadow = true;
           const tint = cfg.color || 16777215;
           const adjust = (material) => {
-            const m = material.clone();
-            if (m.color && tint !== 16777215) m.color.lerp(new Color(tint), 0.11);
-            return m;
+            const base = material.clone();
+            if (base.color && tint !== 16777215) base.color.lerp(new Color(tint), 0.27);
+            base.roughness = Math.max(0.3, Math.min(0.74, (base.roughness ?? 0.72) * 0.68));
+            base.metalness = Math.min(0.32, (base.metalness ?? 0) * 0.24);
+            base.envMapIntensity = 1.25;
+            return base;
           };
           object.material = Array.isArray(object.material) ? object.material.map(adjust) : adjust(object.material);
         });
@@ -44362,7 +44456,7 @@ There is no procedure for what happens if you stay.`
         for (let i = 0; i < cols.length; i++) {
           const c = cols[i];
           if (!c.active) continue;
-          if (c.minY >= bodyHeight || c.maxY <= 0.05) continue;
+          if (c.minY >= p.y + bodyHeight || c.maxY <= p.y + 0.05) continue;
           if (!c.intersectsCircle(p.x, p.z, radius)) continue;
           const cx = clamp2(p.x, c.minX, c.maxX), cz = clamp2(p.z, c.minZ, c.maxZ);
           let dx = p.x - cx, dz = p.z - cz;
@@ -46097,4 +46191,3 @@ three/build/three.module.js:
    * SPDX-License-Identifier: MIT
    *)
 */
-//# sourceMappingURL=game.debug.js.map

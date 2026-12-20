@@ -321,7 +321,8 @@ export class Props {
       const g = new THREE.ConeGeometry(r, th, 8, 1, false);
       const mat = ww.mats.get(i % 2 ? 'bark' : 'bark', { color: 0x22331f, roughness: 0.95, repeat: [1, 1], envMapIntensity: 0.05 });
       // use a cached foliage material instead of bark texture
-      const fol = this._foliageMat();
+      const tone = Math.abs(Math.floor(Number(kind) + x * 0.71 + z * 0.13)) % 4;
+      const fol = this._foliageMat(tone);
       g.rotateY((i * 1.3 + x) % 6.28);
       g.translate(x, h * 0.34 + i * (h * 0.145), z);
       ww._batched(fol, g);
@@ -331,9 +332,9 @@ export class Props {
       ww.colliders.push(new AABBsimple(x - rr, x + rr, z - rr, z + rr));
     }
   }
-  _foliageMat() {
-    if (!this._fol) this._fol = this.w.mats.simple(0x16251a, { roughness: 0.95, envMapIntensity: 0.04 });
-    return this._fol;
+  _foliageMat(variant = 0) {
+    if (!this._foliageMats) this._foliageMats = [0x283d2b, 0x31482f, 0x3a5135, 0x425a3b].map(color => this.w.mats.simple(color, { roughness: 0.95, envMapIntensity: 0.04 }));
+    return this._foliageMats[((Math.floor(variant) % this._foliageMats.length) + this._foliageMats.length) % this._foliageMats.length];
   }
   bush(x, z, s = 1) {
     const ww = this.w;

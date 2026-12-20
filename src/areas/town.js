@@ -1,6 +1,6 @@
 import { seedRng } from '../util.js';
 import { doc, rec, item, evidence, puzzlePanel } from './common.js';
-import { addValleySides, addGrassFields, addRoadRibbon, addPineRidge } from './scenery.js';
+import { addValleySides, addGrassFields, addRoadRibbon, addPineRidge, addBroadleafRidge, valleyHeightAt } from './scenery.js';
 
 const WALL_POLICE = 0x6f7c84;
 const WALL_HOSP = 0x84928f;
@@ -13,9 +13,9 @@ export const TOWN = {
   kicker: 'AREA II',
   surface: 'gravel',
   env: {
-    sky: 0x05080c, fog: 0x0a1117, fogDensity: 0.024, ambience: 'amb_town', music: null, rain: 0.85,
-    hemi: { sky: 0x52687d, ground: 0x14181a, intensity: 0.58 },
-    moon: { color: 0x9fb8d2, intensity: 1.05, dir: [0.32, -1, -0.22], shadowExtent: 46 }
+    sky: 0x080d11, fog: 0x0e171c, fogDensity: 0.021, ambience: 'amb_town', music: null, rain: 0.85,
+    hemi: { sky: 0x6b8398, ground: 0x202524, intensity: 0.76 },
+    moon: { color: 0xb0c6dc, intensity: 1.24, dir: [0.32, -1, -0.22], shadowExtent: 46 }
   },
   spawn: { x: 0, z: 36, yaw: 0 },
   vehicles: [
@@ -38,6 +38,7 @@ export const TOWN = {
   build(W, game) {
     seedRng(18541103);
     const P = W.props;
+    const valley = { floorEdge: 29, peakAt: 76, height: 39, centerZ: -10 };
     const rawRoom = W.room.bind(W);
     W.room = (cfg) => { const room = rawRoom(cfg); P.weatheredFacade(cfg); return room; };
     const lamps = (W._townLights = []);
@@ -52,10 +53,11 @@ export const TOWN = {
     };
 
     // ============================================================ ground & Main Street
-    W.addBox(0, -0.25, -8, 66, 0.25, 116, 'dirt', { tile: 5, matOpts: { color: 0x454b47, roughness: 1.0, repeat: [1, 1] } });
+    W.addBox(0, -0.25, -10, 66, 0.25, 172, 'dirt', { tile: 5, matOpts: { color: 0x4f5750, roughness: 1.0, repeat: [1, 1] } });
     W.addBox(0, 0.0, -9, 8.4, 0.02, 102, 'asphalt', { tile: 3.2, matOpts: { color: 0x2c3034, repeat: [1, 1] } });
     for (const sx of [-6.2, 6.2]) W.addBox(sx, 0.0, -9, 3.4, 0.035, 102, 'concrete', { tile: 2.2, matOpts: { color: 0x5f6462, repeat: [1, 1] } });
-    addValleySides(W, { maxX: 100, halfLength: 86, floorEdge: 29, peakAt: 76, height: 39, centerZ: -10, color: 0x454e49 });
+    addValleySides(W, { maxX: 100, halfLength: 86, ...valley, color: 0x454e49 });
+    W.groundHeightAt = (x, z) => Math.max(0, valleyHeightAt(x, z, valley));
     for (const side of [-1, 1]) {
       addRoadRibbon(W, [
         { x: side * 8, z: 41 }, { x: side * 17, z: 41 }, { x: side * 24, z: 38 },
@@ -372,10 +374,11 @@ export const TOWN = {
     });
 
     // ============================================================ boundaries, trees, map
-    W.addPhysBox(-31.5, 0, -8, 1, 8, 116, { noAI: true, tag: 'wall' });
-    W.addPhysBox(31.5, 0, -8, 1, 8, 116, { noAI: true, tag: 'wall' });
-    W.addPhysBox(0, 0, 43.2, 64, 8, 1, { noAI: true, tag: 'wall' });
-    W.addPhysBox(0, 0, -64.6, 64, 8, 1, { noAI: true, tag: 'wall' });
+    // Distant outer limits leave the streets and hillside approaches open to explore.
+    W.addPhysBox(-99, 0, -10, 1.2, 66, 172, { noAI: true, tag: 'wall' });
+    W.addPhysBox(99, 0, -10, 1.2, 66, 172, { noAI: true, tag: 'wall' });
+    W.addPhysBox(0, 0, 75.2, 198, 66, 1.2, { noAI: true, tag: 'wall' });
+    W.addPhysBox(0, 0, -95.2, 198, 66, 1.2, { noAI: true, tag: 'wall' });
     // street-Nav walk rects (rooms add their own)
     W.walkRects.push(
       { x: 0, z: -8, w: 10.2, d: 100 },
@@ -391,18 +394,26 @@ export const TOWN = {
       W.addBox(x, 0, z, 0.3, 0.95, 0.3, 'rust', { tile: 0.9, collider: true, tag: 'post' });
       W.addBox(x, 0.82, z, 0.22, 0.14, 0.22, W.simple(0xffb050, { emissive: 0xff9a3a, emissiveIntensity: 1.4 }), { tile: 0.5 });
     }
-    addPineRidge(W, { count: 116, seed: 18541103, floorEdge: 29, peakAt: 76, maxHeight: 39, centerZ: -10, minZ: -61, maxZ: 41 });
+    addPineRidge(W, { count: 250, seed: 18541103, ...valley, maxHeight: 39, minZ: -91, maxZ: 71, castShadow: false });
+    addBroadleafRidge(W, { count: 145, seed: 967243, ...valley, maxHeight: 39, minZ: -91, maxZ: 71, castShadow: false });
+    // A blinking relay mast rewards players who climb the eastern ridge.
+    const relayY = W.groundHeightAt(69, -10);
+    W.addBox(69, relayY, -10, 0.24, 7.8, 0.24, 'rust', { tile: 1.2, collider: true, tag: 'post' });
+    W.addBox(69, relayY + 6.4, -10, 3.0, 0.14, 0.14, 'metal', { tile: 0.8 });
+    W.addBox(69, relayY + 7.55, -10, 0.34, 0.42, 0.34, W.simple(0xff6155, { emissive: 0xff4135, emissiveIntensity: 1.5 }));
+    W.addPointLight(69, relayY + 7.9, -10, 0xff6458, 2.2, 15, { flicker: true, mode: 'buzz', speed: 3.7 });
+    W.addLabel('RIDGE RELAY', 69, relayY + 9.1, -10, 3.2, 0.42, 0, { bg: true, size: 38, color: '#d3c7a8' });
     const buildingFootprints = [
       [-14.5, 20, 12, 11], [-15, 4, 8, 6.5], [-15, -5, 8, 7], [-15, -14, 7.5, 6],
       [-15.5, -27, 11, 9], [-15.5, -45, 12, 16], [15, 22, 13, 12], [16.5, 36, 7, 7],
       [15.5, 4, 14, 14], [15.5, -17, 13, 15]
     ];
     addGrassFields(W, [{
-      x: 0, z: -8, w: 58, d: 102, tufts: 1,
+      x: 0, z: -10, w: 180, d: 164, tufts: 1, heightAt: W.groundHeightAt,
       keepOut: (x, z) => Math.abs(x) < 8.15 || Math.abs(Math.abs(x) - 29) < 2.2 ||
         (Math.abs(x - 11) < 4.2 && z > 29 && z < 42) ||
         buildingFootprints.some(([bx, bz, bw, bd]) => Math.abs(x - bx) < bw / 2 + 0.65 && Math.abs(z - bz) < bd / 2 + 0.65)
-    }], { tufts: 330, seed: 892744, palette: [0x454c39, 0x555946, 0x3d4939, 0x5d604b] });
+    }], { tufts: 2200, seed: 892744, palette: [0x4c573f, 0x62694b, 0x414f3b, 0x707654] });
 
     // map
     W.mapRect(0, -8, 8.2, 102, '#2b2f33', 'Main Street');
@@ -415,7 +426,7 @@ export const TOWN = {
     W.mapRect(-15, -5, 8, 7, '#3a2c3a', '');
     W.mapRect(-15, -14, 7.5, 6, '#2b2c28', '');
     W.mapRect(16.5, 36, 7, 7, '#3b3629', '');
-    W.setMapBounds(-32, 32, -66, 44);
+    W.setMapBounds(-100, 100, -96, 76);
     return { spawn: { ...this.spawn } };
   },
 

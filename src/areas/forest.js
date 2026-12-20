@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { seedRng } from '../util.js';
 import { doc, rec, item, puzzlePanel, clearOf } from './common.js';
-import { addValleySides, addGrassFields } from './scenery.js';
+import { addValleySides, addGrassFields, addPineRidge, addBroadleafRidge, valleyHeightAt } from './scenery.js';
 
 export const FOREST = {
   id: 'forest',
@@ -9,9 +9,9 @@ export const FOREST = {
   kicker: 'AREA I',
   surface: 'gravel',
   env: {
-    sky: 0x070c10, fog: 0x0b151a, fogDensity: 0.023, ambience: 'amb_rain', music: null, rain: 1.0,
-    hemi: { sky: 0x5d7590, ground: 0x151b14, intensity: 0.62 },
-    moon: { color: 0xa3bdd8, intensity: 1.15, dir: [-0.35, -1, -0.28], shadowExtent: 42 }
+    sky: 0x080e12, fog: 0x101a1f, fogDensity: 0.020, ambience: 'amb_rain', music: null, rain: 1.0,
+    hemi: { sky: 0x7089a0, ground: 0x20281d, intensity: 0.82 },
+    moon: { color: 0xb7cde2, intensity: 1.32, dir: [-0.35, -1, -0.28], shadowExtent: 42 }
   },
   spawn: { x: -2.5, z: 29.2, yaw: 0 },
   vehicles: [
@@ -31,12 +31,16 @@ export const FOREST = {
   build(W, game) {
     seedRng(20261017);
     const P = W.props;
+    const valley = { floorEdge: 16.5, peakAt: 59, height: 34, centerZ: -12 };
     const keep = [];
     const add = (o) => { if (o) keep.push({ x: o.x, z: o.z }); return o; };
 
     // ------------------------------------------------------------ ground & paths
-    W.addBox(0, -0.2, -12, 34, 0.2, 94, 'dirt', { tile: 4.0, matOpts: { color: 0x6f7a6e, repeat: [1, 1], roughness: 0.95 } });
-    addValleySides(W, { maxX: 78, halfLength: 75, floorEdge: 16.5, peakAt: 59, height: 34, centerZ: -12, color: 0x4a5348 });
+    W.addBox(0, -0.2, -12, 34, 0.2, 170, 'dirt', { tile: 4.0, matOpts: { color: 0x778273, repeat: [1, 1], roughness: 0.95 } });
+    addValleySides(W, { maxX: 78, halfLength: 85, ...valley, color: 0x4a5348 });
+    W.groundHeightAt = (x, z) => Math.max(0, valleyHeightAt(x, z, valley));
+    addPineRidge(W, { count: 280, seed: 771933, ...valley, maxHeight: 34, minZ: -92, maxZ: 68, castShadow: false });
+    addBroadleafRidge(W, { count: 150, seed: 436119, ...valley, maxHeight: 34, minZ: -92, maxZ: 68, castShadow: false });
     // grassy patches
     for (const [x, z, w, d, c] of [
       [-9, 16, 11, 16, 0x55654c], [10, 8, 10, 18, 0x4e5f48], [-11, -10, 9, 12, 0x52614b],
@@ -60,9 +64,7 @@ export const FOREST = {
     add(doc(W, 'd_postcard', 4.25, 1.02, 25.15, 0.3));
     W.addLabel('THE HOLLOW BELOW', 0, 2.3, 31.2, 4.4, 1.0, 0, { bg: false, size: 58, color: '#b9b09b' });
     P.signPost(-3.2, 23.6, 0.08, 'BLACKRIDGE VALLEY\nPOP. 214 — INC. 1883', { w: 2.2, boardH: 0.8, size: 34 });
-    // broken-down barrier & debris
-    W.addBox(-2.4, 0, 19.5, 2.0, 0.12, 0.16, 'grate', { rotY: 0.5, tile: 1.0 });
-    W.addBox(-2.9, 0, 19.9, 0.12, 0.95, 0.12, 'rust', { tile: 1.0 });
+    // Scattered debris is kept off the main route so the trailhead stays open.
     P.crate(5.8, 27.6, 0.65, 0.3, 'wood');
     P.rocks(-5.6, 28.4, 0.9, 3);
     keep.push({ x: 3.2, z: 24 }, { x: -3.2, z: 23.6 }, { x: 5.8, z: 27.6 }, { x: 4.0, z: 25.6 });
@@ -129,9 +131,6 @@ export const FOREST = {
     }
     W.addDoor({ id: 'sluice_gate', x: 0, z: -21.5, width: 2.7, orient: 'x', kind: 'metal', locked: true, puzzle: 'p_sluice_valves', name: 'sluice gate', height: 2.3 });
     for (const sx of [-1, 1]) W.addBox(sx * 1.45, 0, -21.5, 0.22, 2.6, 0.3, 'rust', { tile: 1.0, collider: true, tag: 'wall' });
-    // invisible river barriers (leave the bridge gap)
-    W.addPhysBox(-8.35, 0, -21.5, 13.3, 4, 5.6, { noAI: true, tag: 'wall' });
-    W.addPhysBox(8.35, 0, -21.5, 13.3, 4, 5.6, { noAI: true, tag: 'wall' });
     // sluice control console on south bank
     W.addBox(5.3, 0, -17.65, 0.9, 1.0, 0.6, 'rust', { tile: 1.1, collider: true, tag: 'furniture' });
     add(puzzlePanel(W, 'p_sluice_valves', 5.3, 1.2, -17.3, { rotY: 0, w: 0.58, h: 0.4, d: 0.14, color: 0x41443c, emissive: 0x6f9fb5, screen: true, sw: 0.3, sh: 0.12, prompt: 'Operate sluice gate', name: 'sluice control console' }));
@@ -185,10 +184,11 @@ export const FOREST = {
     });
 
     // ------------------------------------------------------------ boundaries
-    W.addPhysBox(-15.4, 0, -13, 0.6, 6, 92, { noAI: true, tag: 'wall' });
-    W.addPhysBox(15.4, 0, -13, 0.6, 6, 92, { noAI: true, tag: 'wall' });
-    W.addPhysBox(0, 0, 32.6, 31, 6, 0.6, { noAI: true, tag: 'wall' });
-    W.addPhysBox(0, 0, -57.6, 31, 6, 0.6, { noAI: true, tag: 'wall' });
+    // Distant outer limits sit beyond the walkable valley, not beside the trail.
+    W.addPhysBox(-77.5, 0, -12, 1.2, 58, 170, { noAI: true, tag: 'wall' });
+    W.addPhysBox(77.5, 0, -12, 1.2, 58, 170, { noAI: true, tag: 'wall' });
+    W.addPhysBox(0, 0, 73.2, 155, 58, 1.2, { noAI: true, tag: 'wall' });
+    W.addPhysBox(0, 0, -97.2, 155, 58, 1.2, { noAI: true, tag: 'wall' });
 
     // ------------------------------------------------------------ trees, bushes, rocks
     W.walkRects.push(
@@ -196,7 +196,7 @@ export const FOREST = {
       { x: 0, z: -39.5, w: 30, d: 35 },
       { x: 0, z: -21.5, w: 3.0, d: 4.2 }
     );
-    const nearTrail = (x, z) => (Math.abs(x) < 3.4 && z > -57 && z < 32) || (Math.hypot(x + 2.2, z + 10.4) < 2.4) || (Math.abs(z - 2) < 1.6 && x > -11 && x < 0) || (Math.abs(z + 17.2) < 2.4 && x > 2 && x < 8);
+    const nearTrail = (x, z) => (Math.abs(x) < 3.4 && z > -95 && z < 71) || (Math.hypot(x + 2.2, z + 10.4) < 2.4) || (Math.abs(z - 2) < 1.6 && x > -11 && x < 0) || (Math.abs(z + 17.2) < 2.4 && x > 2 && x < 8);
     const inClearArea = (x, z) =>
       Math.hypot(x - 0, z - 26.5) < 8.5 ||
       (x > -9.5 && x < 3 && z > -19 && z < -8.8) ||
@@ -207,9 +207,9 @@ export const FOREST = {
       Math.abs(z + 21.5) < 4.2;
     seedRng(771933);
     let placed = 0;
-    for (let i = 0; i < 420 && placed < 132; i++) {
+    for (let i = 0; i < 950 && placed < 210; i++) {
       const x = -14.6 + Math.random() * 29.2;
-      const z = -57 + Math.random() * 88.5;
+      const z = -92 + Math.random() * 160;
       if (nearTrail(x, z) || inClearArea(x, z) || !clearOf(keep, x, z, 2.1)) continue;
       const s = 0.78 + Math.random() * 0.55;
       P.tree(x, z, s, i, { collider: true });
@@ -224,8 +224,8 @@ export const FOREST = {
       [7.4, -45.2, 1.1], [-6.2, -45.6, 1.05], [-7.4, 11.2, 1.15], [7.2, 12.5, 1.05], [6.8, 4.2, 0.95], [-7.6, 29.6, 1.0]
     ]) { if (clearOf(keep, x, z, 1.4)) { P.tree(x, z, s, x * 3, { collider: true }); } }
     // scattered undergrowth & rocks
-    for (let i = 0; i < 46; i++) {
-      const x = -13.5 + Math.random() * 27, z = -55 + Math.random() * 85;
+    for (let i = 0; i < 82; i++) {
+      const x = -13.5 + Math.random() * 27, z = -91 + Math.random() * 158;
       if (nearTrail(x, z) || inClearArea(x, z) || !clearOf(keep, x, z, 1.2)) continue;
       if (i % 5 === 0) P.rocks(x, z, 0.7 + Math.random() * 0.3, 2); else P.bush(x, z, 0.7 + Math.random() * 0.6);
     }
@@ -241,13 +241,16 @@ export const FOREST = {
       if (side === 0) { x = -14.6; z = -56 + i * 2.6; } else if (side === 1) { x = 14.6; z = -56 + i * 2.6; } else if (side === 2) { x = -14 + i * 0.9; z = 31.6; } else { x = -14 + i * 0.9; z = -56.6; }
       P.bush(x, z, 1.4);
     }
-    addGrassFields(W, [{ x: 0, z: -12, w: 29, d: 86, tufts: 1, keepOut: (x, z) => nearTrail(x, z) || inClearArea(x, z) }], { tufts: 520, seed: 771933 });
+    addGrassFields(W, [
+      { x: 0, z: -12, w: 29, d: 166, tufts: 1, heightAt: W.groundHeightAt, keepOut: (x, z) => nearTrail(x, z) || inClearArea(x, z) },
+      { x: 0, z: -12, w: 118, d: 166, tufts: 1.2, heightAt: W.groundHeightAt, keepOut: (x, z) => nearTrail(x, z) || inClearArea(x, z) }
+    ], { tufts: 2600, seed: 771933, palette: [0x536347, 0x687352, 0x46573c, 0x737b59] });
 
     W.mapRect(0, 26, 15, 13, '#2a3424', 'Trailhead');
     W.mapRect(0, 4, 2.8, 62, '#3b3a2c', 'Forest Trail');
     W.mapRect(0, -31, 2.6, 14, '#3b3a2c', '');
     W.mapRect(0, 26, 0.1, 0.1, '#000000', '');
-    W.setMapBounds(-16, 16, -58, 33);
+    W.setMapBounds(-78, 78, -98, 74);
     return { spawn: { ...this.spawn } };
   },
 

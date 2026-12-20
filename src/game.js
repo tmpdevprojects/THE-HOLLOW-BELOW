@@ -395,9 +395,12 @@ export class Game {
         object.castShadow = true; object.receiveShadow = true;
         const tint = cfg.color || 0xffffff;
         const adjust = material => {
-          const m = material.clone();
-          if (m.color && tint !== 0xffffff) m.color.lerp(new THREE.Color(tint), 0.11);
-          return m;
+          const base = material.clone();
+          if (base.color && tint !== 0xffffff) base.color.lerp(new THREE.Color(tint), 0.27);
+          base.roughness = Math.max(0.3, Math.min(0.74, (base.roughness ?? 0.72) * 0.68));
+          base.metalness = Math.min(0.32, (base.metalness ?? 0) * 0.24);
+          base.envMapIntensity = 1.25;
+          return base;
         };
         object.material = Array.isArray(object.material) ? object.material.map(adjust) : adjust(object.material);
       });
@@ -1140,7 +1143,7 @@ export class Game {
       for (let i = 0; i < cols.length; i++) {
         const c = cols[i];
         if (!c.active) continue;
-        if (c.minY >= bodyHeight || c.maxY <= 0.05) continue;
+        if (c.minY >= p.y + bodyHeight || c.maxY <= p.y + 0.05) continue;
         if (!c.intersectsCircle(p.x, p.z, radius)) continue;
         const cx = clamp(p.x, c.minX, c.maxX), cz = clamp(p.z, c.minZ, c.maxZ);
         let dx = p.x - cx, dz = p.z - cz;

@@ -320,12 +320,20 @@ export class Player {
       }
     }
 
-    // vertical
-    if (!this.hiding) {
+    // Vertical support follows the outdoor valley surface; other areas remain flat at y=0.
+    if (!this.hiding && !this.inVehicle) {
+      const floorY = g.world?.groundHeightAt ? Math.max(0, g.world.groundHeightAt(p.x, p.z)) : 0;
       if (!this.grounded || this.vy > 0) {
         this.vy -= 17 * dt; p.y += this.vy * dt;
-        if (p.y <= 0) { if (this.vy < -1.5) { this.dip = Math.min(0.16, -this.vy * 0.022); g.makeNoise(p, 5.2, 'land'); g.audio.sfx('step_concrete_1', { volume: 0.5, rate: 0.7 }); } p.y = 0; this.vy = 0; this.grounded = true; }
-      } else this.grounded = true;
+        if (p.y <= floorY) {
+          if (this.vy < -1.5) { this.dip = Math.min(0.16, -this.vy * 0.022); g.makeNoise(p, 5.2, 'land'); g.audio.sfx('step_concrete_1', { volume: 0.5, rate: 0.7 }); }
+          p.y = floorY; this.vy = 0; this.grounded = true;
+        }
+      } else if (floorY < p.y - 0.45) {
+        this.grounded = false; this.vy = 0;
+      } else {
+        p.y = floorY; this.vy = 0; this.grounded = true;
+      }
     }
 
     const realSpeed = Math.hypot(this.vel.x, this.vel.y);
