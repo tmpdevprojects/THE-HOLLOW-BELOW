@@ -19,4 +19,4 @@ Then visit <http://localhost:8000>.
 - `assets/audio/` — sound and music
 - `assets/fonts/` — bundled fonts
 
-The GitHub Pages site is deployed from the `main` branch and repository root.
+A GitHub Actions workflow is configured to publish from the `main` branch and repository root once GitHub Pages is enabled in the repository settings.
