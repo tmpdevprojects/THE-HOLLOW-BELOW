@@ -1,15 +1,68 @@
 {
   "name": "the-hollow-below",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "THE HOLLOW BELOW — psychological horror game",
+  "main": "electron/main.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "electron .",
+    "test": "node --check dist/game.js && node --check electron/main.js",
+    "dist:win": "electron-builder --win nsis portable --x64 --publish never"
   },
-  "keywords": [],
+  "keywords": [
+    "horror",
+    "game",
+    "electron"
+  ],
   "author": "",
   "license": "ISC",
-  "dependencies": {
+  "build": {
+    "appId": "com.tmpdevprojects.thehollowbelow",
+    "productName": "THE HOLLOW BELOW",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/main.js",
+      "index.html",
+      "styles.css",
+      "dist/game.js",
+      "assets/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "THE-HOLLOW-BELOW-${version}-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "THE HOLLOW BELOW",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "THE-HOLLOW-BELOW-Portable-${version}-${arch}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "puppeteer-core": "^26.3.0",
     "three": "^0.169.0"
