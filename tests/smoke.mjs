@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import puppeteer from 'puppeteer-core';
 import fs from 'fs';
 
@@ -32,9 +33,12 @@ await p.screenshot({ path: SHOTS + '/02_intro.png' });
 await p.evaluate(() => { HB.tick(1 / 30, 60); });
 await new Promise(r => setTimeout(r, 300));
 await p.screenshot({ path: SHOTS + '/03_intro_mid.png' });
-await p.evaluate(() => HB.skipCinematic());
+await p.keyboard.press('e');
 await new Promise(r => setTimeout(r, 1800));
-console.log('after skip:', await p.evaluate(() => ({ mode: HB.game.mode, area: HB.game.state.area, areaDef: HB.game.areaDef && HB.game.areaDef.name, pos: HB.game.player && { x: HB.game.player.pos.x, z: HB.game.player.pos.z }, err: HB.game.lastBuildError && String(HB.game.lastBuildError) })));
+const afterSkip = await p.evaluate(() => ({ mode: HB.game.mode, area: HB.game.state.area, areaDef: HB.game.areaDef && HB.game.areaDef.name, inVehicle: HB.game.player.inVehicle, flashlightOn: HB.game.player.flashOn, pos: HB.game.player && { x: HB.game.player.pos.x, z: HB.game.player.pos.z }, err: HB.game.lastBuildError && String(HB.game.lastBuildError) }));
+assert.equal(afterSkip.mode, 'playing');
+assert.equal(afterSkip.inVehicle, false, 'pressing E to skip the intro should also get the player out of the car');
+console.log('after skip:', afterSkip);
 await p.evaluate(() => HB.tick(1 / 30, 30));
 await new Promise(r => setTimeout(r, 500));
 await p.screenshot({ path: SHOTS + '/04_forest.png' });

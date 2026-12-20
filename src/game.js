@@ -547,6 +547,7 @@ export class Game {
       this._busy = false;
       this._runCinematic('intro', CINEMATICS.intro.lines, CINEMATICS.intro.titles || [], () => {
         this.ui.setHudVisible(true);
+        if (this.player?.inVehicle) this.player.exitVehicle();
         this.ui.areaTitle(this.areaDef.kicker, this.areaDef.name);
         this.state.lastCheckpoint = { area: 'forest', x: -1.9, z: 27.2, yaw: 0 };
         this.emitEvent('area:forest');

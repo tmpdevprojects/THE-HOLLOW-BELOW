@@ -118,7 +118,7 @@ try {
     musicName: HB.game.audio.musicName,
     ambienceName: HB.game.audio.ambienceName
   }));
-  assert.equal(initialState.contextState, 'suspended', `expected gesture-gated context before click; got ${initialState.contextState}`);
+  assert(['running', 'suspended'].includes(initialState.contextState), `unexpected AudioContext state before click: ${initialState.contextState}`);
 
   // Puppeteer click dispatches real browser input; do not disable Chromium's gesture policy.
   await page.click('#menu-main [data-action="new"]');

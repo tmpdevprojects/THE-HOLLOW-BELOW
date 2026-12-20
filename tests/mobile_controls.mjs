@@ -49,17 +49,18 @@ try {
   assert.notEqual(cinematic.find(button => button.action === 'skip')?.display, 'none', 'cinematic should expose the skip button');
   assert(cinematic.filter(button => button.action !== 'skip').every(button => button.display === 'none'), 'cinematic should hide non-skip action buttons');
 
-  await page.evaluate(() => HB.skipCinematic());
-  await page.waitForFunction(() => HB.game.mode === 'playing' && document.querySelector('#touch-controls')?.classList.contains('active') && !document.querySelector('#touch-controls')?.classList.contains('cinematic'), { timeout: 30000 });
-  const openingState = await page.evaluate(() => ({ inVehicle: HB.game.player.inVehicle, flashlightCount: HB.game.state.inv.items.flashlight }));
-  assert.equal(openingState.inVehicle, true, 'new game should begin seated in the opening car');
-  assert(openingState.flashlightCount > 0, 'new game should grant a flashlight before leaving the car');
-
+  const cinematicOpening = await page.evaluate(() => ({ inVehicle: HB.game.player.inVehicle, cockpitVisible: HB.game.player.cockpit.visible }));
+  assert.equal(cinematicOpening.inVehicle, true, 'new game should begin seated in the opening car');
+  assert.equal(cinematicOpening.cockpitVisible, true, 'the cockpit should be visible during the opening');
   await page.evaluate(() => {
-    const button = document.querySelector('#touch-controls [data-action="interact"]');
+    const button = document.querySelector('#touch-controls [data-action="skip"]');
     button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 70, pointerType: 'touch', isPrimary: true }));
   });
-  await page.waitForFunction(() => !HB.game.player.inVehicle, { timeout: 5000 });
+  await page.waitForFunction(() => HB.game.mode === 'playing' && !HB.game.player.inVehicle && document.querySelector('#touch-controls')?.classList.contains('active') && !document.querySelector('#touch-controls')?.classList.contains('cinematic'), { timeout: 30000 });
+  const openingState = await page.evaluate(() => ({ inVehicle: HB.game.player.inVehicle, flashlightCount: HB.game.state.inv.items.flashlight, flashlightOn: HB.game.player.flashOn }));
+  assert.equal(openingState.inVehicle, false, 'skipping the opening should automatically exit the car');
+  assert(openingState.flashlightCount > 0, 'new game should grant a flashlight');
+  assert.equal(openingState.flashlightOn, true, 'default flashlight should be on after the car exit');
   const startingState = await page.evaluate(() => ({
     flashlightCount: HB.game.state.inv.items.flashlight,
     flashlightOn: HB.game.player.flashOn,

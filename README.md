@@ -40,7 +40,7 @@ Key files created or verified:
 - Movement: walk/run/sprint/crouch/jump with stamina cost
 - Health/stamina/healing (medkit 55 HP, bandage 22 HP)
 - Starts with an unlocked, switched-on flashlight; D-cell batteries restore power
-- Opening cinematic begins seated in a rainy car; press E or use the mobile Interact button to exit
+- Opening cinematic begins seated in a rainy car; the player exits automatically when it ends or is skipped
 - Limited inventory: 12 slots, weight system, item categories
 - Persistent inventory state across saves/loads
 - Key items: valve_handle + steel_rod = valve_key (combine)
@@ -114,7 +114,7 @@ Key files created or verified:
 
 2.8 Cinematics / In-Engine Cutscenes
 - Intro cinematic (INTERCOM) with subtitles, rainy in-car viewpoint, and skippable Space/E
-- Exit the opening car with E/Interact after the cinematic; mobile touch controls expose the same action
+- E/Space/Esc skips the intro and exits the car; the mobile Skip control does the same
 - forest_sighting, town_sighting, facility_reveal, kessler_reveal, finale_reveal
 - Ray Okonkwo encounter (holding_cell_door) with confirm yes/no
 - Skip with Space/E/Esc during playback
