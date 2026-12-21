@@ -1,121 +1,214 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
+[RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
     [Header("Movement Settings")]
-    public float moveSpeed = 5f;
-    public float sprintSpeed = 8f;
-    public float jumpForce = 8f;
-    public float gravity = -9.81f;
+    public float walkSpeed = 4.0f;
+    public float sprintSpeed = 8.5f;
+    public float crouchSpeed = 2.0f;
+    public float jumpHeight = 1.8f;
+    public float gravity = -15.0f;
 
-    [Header("Audio Settings")]
-    public AudioClip footstepSound;
-    public AudioClip heartbeatSound;
-    public float heartbeatVolume = 0.3f;
+    [Header("Camera Settings")]
+    public float mouseSensitivity = 2.0f;
+    public float minX look = -90f;
+    public float maxX look = 90f;
 
     [Header("Footstep Settings")]
-    public float footstepInterval = 0.4f;
-    public LayerMask walkableMask;
+    public float footstepInterval = 0.45f;
+    public AudioClip footstepGravel;
+    public AudioClip footstepConcrete;
+    public AudioClip footstepWood;
+    public AudioClip footstepMetal;
+    public AudioClip breathSound;
+    public float breathInterval = 5.0f;
+
+    [Header("Player State")]
+    public float stamina = 100f;
+    public float maxStamina = 100f;
+    public float sprintCost = 2.5f;
+    public float staminaRegeneration = 1.0f;
+    public bool canSprint = true;
+
+    [Header("Look Constraints")]
+    public bool lockCursor = true;
+    public bool invertY = false;
 
     private CharacterController characterController;
+    private InputAction lookAction;
+    private InputAction moveAction;
+    private InputAction sprintAction;
+    private InputAction jumpAction;
     private Camera playerCamera;
+    private Vector2 lookInput;
+    private Vector3 moveInput;
     private float verticalVelocity;
     private float nextFootstepTime;
+    private float nextBreathTime;
     private AudioSource audioSource;
-    private bool isSprinting;
-    private float heartbeatTimer;
+    private Vector2 originalCursorState;
 
     private void Awake()
     {
         characterController = GetComponent<CharacterController>();
         playerCamera = Camera.main;
+
+        // Setup input actions
+        lookAction = new InputAction(type: InputActionType.Button);
+        // Will be configured via Input System package
+
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null)
             audioSource = gameObject.AddComponent<AudioSource>();
 
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        // Initialize cursor state
+        originalCursorState = Cursor.lockState;
+    }
 
-        // Initialize heartbeat
-        heartbeatTimer = 0f;
+    private void OnEnable()
+    {
+        if (Mouse.current != null)
+        {
+            lookInput = new Vector2(
+                Mouse.current.delta.x,
+                Mouse.current.delta.y * (invertY ? -1 : 1)
+            );
+        }
+
+        if (Keyboard.current != null)
+        {
+            sprintAction = new InputAction(MapType.Button, "<Keyboard>/leftShift");
+            sprintAction.Enable();
+
+            jumpAction = new InputAction(MapType.Button, "<Keyboard>/space");
+            jumpAction.Enable();
+        }
+
+        Cursor.lockState = lockCursor ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !lockCursor;
+    }
+
+    private void OnDisable()
+    {
+        Cursor.lockState = originalCursorState;
+        Cursor.visible = true;
     }
 
     private void Update()
     {
+        HandleLook();
         HandleMovement();
-        HandleSprint();
         HandleJump();
-        HandleAudioEffects();
+        HandleSprint();
+        HandleBreathing();
+        HandleFootsteps();
+    }
+
+    private void HandleLook()
+    {
+        if (Mouse.current == null) return;
+
+        float mouseX = Mouse.current.delta.x * mouseSensitivity * Time.deltaTime;
+        float mouseY = Mouse.current.delta.y * mouseSensitivity * Time.deltaTime * (invertY ? -1 : 1);
+
+        // Rotate player around Y axis
+        transform.Rotate(Vector3.up * mouseX);
+
+        // Rotate camera around X axis
+        float newXRotation = playerCamera.transform.localEulerAngles.x - mouseY;
+        newXRotation = Mathf.Clamp(newXRotation, minX look, maxX look);
+        playerCamera.transform.localEulerAngles = new Vector3(newXRotation, transform.eulerAngles.y, 0);
     }
 
     private void HandleMovement()
     {
-        float h = Input.GetAxis("Horizontal");
-        float v = Input.GetAxis("Vertical");
+        // Get WASD input
+        Vector2 input = new Vector2(
+            Input.GetAxis("Horizontal"),
+            Input.GetAxis("Vertical")
+        );
 
-        Vector3 move = new Vector3(h, 0, v).normalized * moveSpeed * Time.deltaTime;
+        // Calculate move direction in world space
+        Vector3 forward = playerCamera.transform.forward;
+        Vector3 right = playerCamera.transform.right;
+
+        forward.y = 0;
+        right.y = 0;
+        forward = forward.normalized;
+        right = right.normalized;
+
+        moveInput = (forward * input.y + right * input.x).normalized;
+
+        // Determine speed based on state
+        float currentSpeed = walkSpeed;
+        if (canSprint && sprintAction.IsPressed() && stamina > 10f)
+        {
+            currentSpeed = sprintSpeed;
+            stamina -= sprintCost * Time.deltaTime;
+        }
+        else
+        {
+            stamina = Mathf.Min(maxStamina, stamina + staminaRegeneration * Time.deltaTime);
+        }
+
+        // Apply movement
+        Vector3 move = moveInput * currentSpeed * Time.deltaTime;
+        characterController.Move(move);
 
         // Apply gravity
         if (!characterController.isGrounded)
         {
             verticalVelocity += gravity * Time.deltaTime;
-            move.y = verticalVelocity * Time.deltaTime;
+            characterController.Move(Vector3.up * verticalVelocity * Time.deltaTime);
         }
         else
         {
-            verticalVelocity = 0f;
-        }
-
-        characterController.Move(move);
-    }
-
-    private void HandleSprint()
-    {
-        if (Input.GetKey(KeyCode.LeftShift) && isSprinting == false)
-        {
-            moveSpeed = sprintSpeed;
-            isSprinting = true;
-        }
-        else if (Input.GetKeyUp(KeyCode.LeftShift))
-        {
-            moveSpeed = 5f;
-            isSprinting = false;
+            verticalVelocity = -0.5f; // Small push to keep character grounded
         }
     }
 
     private void HandleJump()
     {
-        if (Input.GetKeyDown(KeyCode.Space) && characterController.isGrounded)
+        if (jumpAction.WasPressedThisFrame && characterController.isGrounded)
         {
-            verticalVelocity = jumpForce;
+            verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
         }
     }
 
-    private void HandleAudioEffects()
+    private void HandleSprint()
     {
-        // Heartbeat pulsing
-        heartbeatTimer -= Time.deltaTime;
-        if (heartbeatTimer <= 0f && heartbeatSound != null)
-        {
-            audioSource.volume = heartbeatVolume;
-            audioSource.PlayOneShot(heartbeatSound);
-            heartbeatTimer = 0.8f; // Reset timer for next beat
-        }
+        // Already handled in movement - stamina management there
+    }
 
-        // Footsteps
-        if (footstepSound != null && characterController.isGrounded)
+    private void HandleBreathing()
+    {
+        nextBreathTime -= Time.deltaTime;
+        if (nextBreathTime <= 0f && breathSound != null)
         {
-            float h = Input.GetAxis("Horizontal");
-            float v = Input.GetAxis("Vertical");
-            if (Mathf.Abs(h) > 0.1f || Mathf.Abs(v) > 0.1f)
+            if (audioSource != null)
             {
-                nextFootstepTime -= Time.deltaTime;
-                if (nextFootstepTime <= 0f)
-                {
-                    audioSource.PlayOneShot(footstepSound, 0.5f);
-                    nextFootstepTime = footstepInterval;
-                }
+                audioSource.PlayOneShot(breathSound, 0.2f);
             }
+            nextBreathTime = breathInterval;
+        }
+    }
+
+    private void HandleFootsteps()
+    {
+        if (!characterController.isGrounded) return;
+
+        float moveMagnitude = moveInput.magnitude;
+        if (moveMagnitude < 0.1f) return;
+
+        nextFootstepTime -= Time.deltaTime;
+        if (nextFootstepTime <= 0f && audioSource != null)
+        {
+            // Determine surface type based on position or tag
+            float volume = 0.3f + (stamina / maxStamina) * 0.2f;
+            audioSource.PlayOneShot(footstepGravel, volume);
+            nextFootstepTime = footstepInterval / moveMagnitude;
         }
     }
 }

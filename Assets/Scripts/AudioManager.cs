@@ -1,34 +1,51 @@
 using UnityEngine;
+using System.Collections.Generic;
 
+[RequireComponent(typeof(AudioSource))]
 public class AudioManager : MonoBehaviour
 {
     public static AudioManager Instance { get; private set; }
 
-    [Header("Audio Clips")]
-    public AudioClip footstepGravel;
-    public AudioClip footstepConcrete;
-    public AudioClip footstepWood;
-    public AudioClip doorOpen;
-    public AudioClip doorClose;
-    public AudioClip doorLocked;
-    public AudioClip carTrunkOpen;
-    public AudioClip carTrunkClose;
-    public AudioClip pickupItem;
-    public AudioClip heartbeat;
+    [Header("Audio Categories")]
+    [System.Serializable]
+    public class AudioCategory
+    {
+        public string categoryName;
+        public float volume = 1f;
+        public float spatialBlend = 0.7f;
+        public List<AudioClip> clips = new List<AudioClip>();
+    }
+
+    public List<AudioCategory> categories = new List<AudioCategory>();
+
+    [Header("Environmental Audio")]
     public AudioClip ambientWind;
-    public AudioClip rainSound;
-    public AudioClip jumpScare;
-    public AudioClip presenceAudio;
-    public AudioClip menuClick;
-    public AudioClip puzzleSolve;
+    public AudioClip ambientRain;
+    public AudioClip distantHowl;
+    public AudioClip owlHoots;
+    public float ambientVolume = 0.35f;
+    public float ambientPitchRange = 0.1f;
 
-    [Header("Volume Settings")]
-    [Range(0f, 1f)] public float masterVolume = 1f;
-    [Range(0f, 1f)] public float sfxVolume = 0.7f;
-    [Range(0f, 1f)] public float ambientVolume = 0.5f;
+    [Header("Player Audio")]
+    public AudioClip footstepClips[4];
+    public AudioClip heartbeatClip;
+    public AudioClip breathingClip;
+    public AudioClip painClip;
+    public AudioClip coughClip;
+    public float footstepVolume = 0.4f;
+    public float heartbeatVolume = 0.3f;
 
-    private AudioSource sfxSource;
-    private AudioSource ambientSource;
+    [Header("World Audio")]
+    public AudioClip doorCreak;
+    public AudioClip floorboardCreak;
+    public AudioClip glassBreak;
+    public AudioClip waterDrip;
+    public AudioClip windThroughWalls;
+
+    private AudioSource mainAudioSource;
+    private Dictionary<string, AudioClip> clipCache = new Dictionary<string, AudioClip>();
+    private float lastAmbientTime;
+    private float ambientTimer;
 
     private void Awake()
     {
@@ -40,88 +57,109 @@ public class AudioManager : MonoBehaviour
         Instance = this;
         DontDestroyOnLoad(gameObject);
 
-        sfxSource = gameObject.AddComponent<AudioSource>();
-        sfxSource.playOnAwake = false;
-        sfxSource.loop = false;
+        mainAudioSource = GetComponent<AudioSource>();
+        mainAudioSource.playOnAwake = false;
+        mainAudioSource.spatialBlend = 0.8f;
+        mainAudioSource.volume = ambientVolume;
 
-        ambientSource = gameObject.AddComponent<AudioSource>();
-        ambientSource.playOnAwake = false;
-        ambientSource.loop = true;
-        ambientSource.volume = ambientVolume * masterVolume;
-    }
-
-    private void Start()
-    {
-        PlayAmbientSound();
-    }
-
-    public void PlayOneShot(AudioClip clip, float volume = 1f)
-    {
-        if (clip != null && sfxSource != null)
+        // Pre-load clips
+        foreach (var category in categories)
         {
-            sfxSource.PlayOneShot(clip, volume * masterVolume * sfxVolume);
-        }
-    }
-
-    public void PlayAmbientSound()
-    {
-        if (ambientSource != null && ambientVolume > 0f)
-        {
-            if (rainSound != null)
+            foreach (var clip in category.clips)
             {
-                ambientSource.clip = rainSound;
-                ambientSource.Play();
-            }
-            else if (ambientWind != null)
-            {
-                ambientSource.clip = ambientWind;
-                ambientSource.Play();
+                if (clip != null && !clipCache.ContainsKey(clip.name))
+                    clipCache[clip.name] = clip;
             }
         }
+
+        // Setup environmental ambient
+        lastAmbientTime = Time.time;
+        ambientTimer = UnityEngine.Random.Range(1f, 3f);
     }
 
-    public void StopAmbientSound()
+    private void Update()
     {
-        if (ambientSource != null)
+        // Loop ambient sounds
+        if (Time.time - lastAmbientTime > ambientTimer)
         {
-            ambientSource.Stop();
+            PlayRandomAmbient();
+            lastAmbientTime = Time.time;
+            ambientTimer = UnityEngine.Random.Range(2f, 5f);
+        }
+
+        // Low breathing loop
+        if (breathingClip != null)
+        {
+            mainAudioSource.volume = ambientVolume;
+            mainAudioSource.clip = breathingClip;
+            mainAudioSource.pitch = 1.0f + UnityEngine.Random.Range(-ambientPitchRange, ambientPitchRange);
+            if (!mainAudioSource.isPlaying)
+                mainAudioSource.Play();
         }
     }
 
-    public void SetMasterVolume(float volume)
+    public void PlayOneShot(string clipName, float volumeMultiplier = 1f, bool spatial = true)
     {
-        masterVolume = Mathf.Clamp01(volume);
-        if (ambientSource != null)
-            ambientSource.volume = ambientVolume * masterVolume;
+        if (clipCache.TryGetValue(clipName, out AudioClip clip) && clip != null)
+        {
+            if (mainAudioSource != null)
+            {
+                mainAudioSource.PlayOneShot(clip, volumeMultiplier * mainAudioSource.volume);
+            }
+        }
+        else
+        {
+            Debug.LogWarning($"Audio clip not found: {clipName}");
+        }
     }
 
-    public void SetSfxVolume(float volume)
+    public void PlayCategory(string categoryName, float volumeMultiplier = 1f)
     {
-        sfxVolume = Mathf.Clamp01(volume);
-    }
+        var cat = categories.Find(c => c.categoryName == categoryName);
+        if (cat == null) { Debug.LogWarning($"Category not found: {categoryName}"); return; }
 
-    public void SetAmbientVolume(float volume)
-    {
-        ambientVolume = Mathf.Clamp01(volume);
-        if (ambientSource != null)
-            ambientSource.volume = ambientVolume * masterVolume;
+        if (cat.clips.Count > 0)
+        {
+            AudioClip selectedClip = cat.clips[UnityEngine.Random.Range(0, cat.clips.Count)];
+            if (mainAudioSource != null)
+            {
+                mainAudioSource.PlayOneShot(selectedClip, volumeMultiplier * cat.volume);
+            }
+        }
     }
 
     public void PlayFootstep(SurfaceType surface)
     {
         AudioClip clip = null;
+        float volume = footstepVolume;
+
         switch (surface)
         {
-            case SurfaceType.Gravel: clip = footstepGravel; break;
-            case SurfaceType.Concrete: clip = footstepConcrete; break;
-            case SurfaceType.Wood: clip = footstepWood; break;
+            case SurfaceType.Gravel: clip = footstepClips.Length > 0 ? footstepClips[0] : null; break;
+            case SurfaceType.Concrete: clip = footstepClips.Length > 1 ? footstepClips[1] : null; break;
+            case SurfaceType.Wood: clip = footstepClips.Length > 2 ? footstepClips[2] : null; break;
+            case SurfaceType.Metal: clip = footstepClips.Length > 3 ? footstepClips[3] : null; break;
+            case SurfaceType.Leaves: clip = footstepClips[UnityEngine.Random.Range(0, footstepClips.Length)]; break;
         }
 
-        if (clip != null)
+        if (clip != null && mainAudioSource != null)
         {
-            sfxSource.PlayOneShot(clip, 0.4f * masterVolume * sfxVolume);
+            mainAudioSource.PlayOneShot(clip, volume);
         }
     }
-}
 
-public enum SurfaceType { Gravel, Concrete, Wood, Grass, Metal }
+    public void PlayHeartbeat()
+    {
+        if (heartbeatClip != null && mainAudioSource != null)
+        {
+            mainAudioSource.PlayOneShot(heartbeatClip, heartbeatVolume);
+        }
+    }
+
+    public void PlayWorldAudio(string clipName)
+    {
+        PlayOneShot(clipName, 0.8f, true);
+    }
+
+    public enum SurfaceType { Gravel, Concrete, Wood, Metal, Leaves, Grass, Carpet }
+}

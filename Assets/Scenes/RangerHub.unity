@@ -1,0 +1,200 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1
+Scene:
+  m_Name: RangerHub
+  m_ExperimentalFeatures: 0
+  m_EditorExtensionScript: {fileID: -1}
+  m_Script: {fileID: 11500000, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!29 &2
+RenderSettings:
+  m_Fog: 1
+  m_FogColor: {r: 0.05, g: 0.05, b: 0.08, a: 1}
+  m_FogMode: 1
+  m_FogDensity: 0.02
+  m_LinearFogStart: 0
+  m_LinearFogEnd: 400
+  m_AmbientSkyColor: {r: 0.08, g: 0.06, b: 0.1, a: 1}
+  m_AmbientEquatorColor: {r: 0.04, g: 0.03, b: 0.06, a: 1}
+  m_AmbientGroundColor: {r: 0.02, g: 0.02, b: 0.04, a: 1}
+  m_AmbientIntensity: 0.4
+  m_SubtractiveShadowColor: {r: 0.1, g: 0.1, b: 0.15, a: 1}
+  m_SkyboxMaterial: {fileID: 0}
+  m_Sun: {fileID: 0}
+  m_IndirectSpecularColor: {r: 0.1, g: 0.1, b: 0.15, a: 1}
+  m_UseRadianceAmbientProbe: 0
+  m_DefaultReflectionMode: 0
+  m_DefaultReflectionResolution: 128
+  m_SpecularSettings: {fileID: 0}
+  m_ReflectionCompression: 0
+  m_EnvSettings: {fileID: 0}
+  m_HaloTexture: {fileID: 0}
+  m_SpotCookie: {fileID: 0}
+  m_Defocus: 0
+  m_MotionVectors: 1
+  m_Tonemapping: 2
+  m_WhiteColor: {r: 1, g: 1, b: 1, a: 1}
+  m_Exposure: 1.1
+  m_HDR: 0
+  m_Bloom: 1
+  m_Antialiasing: 2
+  m_AntialiasingQuality: 2
+--- !u!114 &3
+MonoBehaviour:
+  m_Name: AudioManager
+  m_EditorClassIdentifier: AudioManager
+--- !u!114 &4
+MonoBehaviour:
+  m_Name: GameManager
+  m_EditorClassIdentifier: GameManager
+--- !u!114 &5
+MonoBehaviour:
+  m_Name: PlayerController
+  m_EditorClassIdentifier: PlayerController
+--- !u!114 &6
+MonoBehaviour:
+  m_Name: CharacterController
+  m_EditorClassIdentifier: CharacterController
+--- !u &7
+MonoBehaviour:
+  m_Name: Main Camera
+  m_Father: {fileID: 5}
+  m_LocalPosition: {x: 0, y: 1.8, z: -5}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+--- !u!108 &8
+Camera:
+  m_Name: Camera
+  m_Script: {fileID: 11500000, guid: fff7beb3e3a74089ac08efea4a3c3067, type: 2}
+  m_Icon: {fileID: 0}
+  m_Name: Main Camera
+  m_EditorClassIdentifier: Camera
+  m_PrefabParent: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  m_CullingMask: 4294967295
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 0
+  m_HDR: 0
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRP: 0
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+  m_StereoMirrored: 0
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 2000
+  m_FieldOfView: 90
+  m_OffsetNearClipPlane: 0
+  m_OpacitySortLayer: 0
+  m_OpaqueSortMode: 1
+  m_OcclusionCulling: 1
+  m_StereoTargetEye: 0
+  m_ConvergenceMode: 0
+  m_StereoMirrored: 0
+  m_StereoFocalLength: 0
+--- !u!114 &9
+MonoBehaviour:
+  m_Name: AudioListener
+  m_EditorClassIdentifier: AudioListener
+--- !u!4 &10
+Transform:
+  m_Name: HubRoot
+  m_Father: {fileID: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+--- !u!4 &11
+Transform:
+  m_Name: RangerCabin
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+--- !u &12
+MonoBehaviour:
+  m_Name: CabinInterior
+  m_EditorClassIdentifier: CabinInterior
+--- !u!4 &13
+Transform:
+  m_Name: CarPort
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: -10, y: 0, z: 20}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1.5, y: 1, z: 3}
+--- !u &14
+MonoBehaviour:
+  m_Name: CarTrunk
+  m_EditorClassIdentifier: CarTrunk
+--- !u &15
+MonoBehaviour:
+  m_Name: BrokenWindow
+  m_EditorClassIdentifier: BrokenWindow
+--- !u &16
+Transform:
+  m_Name: ForestPathStart
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: 30, y: 0, z: -20}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+--- !u &17
+MonoBehaviour:
+  m_Name: PathMarker
+  m_EditorClassIdentifier: PathMarker
+--- !u &18
+Transform:
+  m_Name: EnemyPatrolArea
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: -30, y: 1, z: 40}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+--- !u &19
+MonoBehaviour:
+  m_Name: RoamingEnemy
+  m_EditorClassIdentifier: RoamingEnemy
+--- !u!4 &20
+Transform:
+  m_Name: LightProbe
+  m_Father: {fileID: 0}
+  m_LocalPosition: {x: 0, y: 5, z: 0}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+--- !u!107 &21
+Light:
+  m_Name: Interior Light
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fff7beb3e3a74089ac08efea4a3c3067, type: 2}
+  m_Icon: {fileID: 0}
+  m_Name: Interior Light
+  m_EditorClassIdentifier: Light
+  m_PrefabParent: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  m_Enabled: 1
+  m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
+  m_Intensity: 2.0
+  m_BounceIntensity: 0.5
+  m_Shadows: 0
+  m_ShadowResolution: 0
+  m_ShadowCustomResolution: -1
+  m_ShadowStrength: 0.5
+  m_ShadowBias: 0.05
+  m_ShadowNormalBias: 0.4
+  m_ShadowNearPlane: 0.25
+  m_CookieSize: 10
+  m_CookieOffset: {x: 0, y: 0, z: 0}
+  m_CookieOffsetDir: {x: 0, y: 0, z: 0}
+  m_Halo: 0
+  m_Flare: {fileID: 0}
+  m_RenderMode: 0
+  m_ShadowCullingMask: 1
+  m_ShadowRadius: 0
+  m_ShadowAngle: 0
+  m_ShadowDepthBias: 0
+  m_ShadowDepthBiasFarPlane: 0
+  m_ShadowMaxDistance: 0
+  m_ShadowUseContactShadows: 0
+--- !u &22
+MonoBehaviour:
+  m_Name: Directional Light
+  m_EditorClassIdentifier: Directional Light

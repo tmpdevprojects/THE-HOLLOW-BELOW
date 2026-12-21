@@ -2,26 +2,26 @@
 %TAG !u! tag:unity3d.com,2011:
 --- !u!1 &1
 Scene:
-  m_Name: Main
+  m_Name: EntryGate
   m_ExperimentalFeatures: 0
   m_EditorExtensionScript: {fileID: -1}
   m_Script: {fileID: 11500000, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!29 &2
 RenderSettings:
   m_Fog: 1
-  m_FogColor: {r: 0.1, g: 0.1, b: 0.1, a: 1}
-  m_FogMode: 0
-  m_FogDensity: 0.02
+  m_FogColor: {r: 0.02, g: 0.02, b: 0.03, a: 1}
+  m_FogMode: 1
+  m_FogDensity: 0.015
   m_LinearFogStart: 0
-  m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.05, g: 0.05, b: 0.08, a: 1}
-  m_AmbientEquatorColor: {r: 0.02, g: 0.02, b: 0.04, a: 1}
-  m_AmbientGroundColor: {r: 0.01, g: 0.01, b: 0.02, a: 1}
-  m_AmbientIntensity: 0.5
-  m_SubtractiveShadowColor: {r: 0.1, g: 0.1, b: 0.1, a: 1}
+  m_LinearFogEnd: 500
+  m_AmbientSkyColor: {r: 0.03, g: 0.02, b: 0.05, a: 1}
+  m_AmbientEquatorColor: {r: 0.01, g: 0.01, b: 0.02, a: 1}
+  m_AmbientGroundColor: {r: 0.005, g: 0.005, b: 0.01, a: 1}
+  m_AmbientIntensity: 0.3
+  m_SubtractiveShadowColor: {r: 0.05, g: 0.05, b: 0.08, a: 1}
   m_SkyboxMaterial: {fileID: 0}
   m_Sun: {fileID: 0}
-  m_IndirectSpecularColor: {r: 0.1, g: 0.1, b: 0.1, a: 1}
+  m_IndirectSpecularColor: {r: 0.05, g: 0.05, b: 0.08, a: 1}
   m_UseRadianceAmbientProbe: 0
   m_DefaultReflectionMode: 0
   m_DefaultReflectionResolution: 128
@@ -31,14 +31,14 @@ RenderSettings:
   m_HaloTexture: {fileID: 0}
   m_SpotCookie: {fileID: 0}
   m_Defocus: 0
-  m_MotionVectors: 0
-  m_Tonemapping: 0
+  m_MotionVectors: 1
+  m_Tonemapping: 2
   m_WhiteColor: {r: 1, g: 1, b: 1, a: 1}
-  m_Exposure: 1
+  m_Exposure: 1.2
   m_HDR: 0
-  m_Bloom: 0
-  m_Antialiasing: 0
-  m_AntialiasingQuality: 0
+  m_Bloom: 1
+  m_Antialiasing: 2
+  m_AntialiasingQuality: 2
 --- !u!114 &3
 MonoBehaviour:
   m_Name: AudioManager
@@ -47,37 +47,27 @@ MonoBehaviour:
 MonoBehaviour:
   m_Name: GameManager
   m_EditorClassIdentifier: GameManager
---- !u!4 &5
-Transform:
-  m_Name: Player
-  m_Children:
-  - {fileID: 8}
-  m_Father: {fileID: 0}
-  m_LocalPosition: {x: 0, y: 1.5, z: -5}
-  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
---- !u &6
+--- !u!114 &5
 MonoBehaviour:
   m_Name: PlayerController
   m_EditorClassIdentifier: PlayerController
---- !u &7
+--- !u &6
 MonoBehaviour:
   m_Name: CharacterController
   m_EditorClassIdentifier: CharacterController
---- !u &8
-Transform:
+--- !u &7
+MonoBehaviour:
   m_Name: Main Camera
   m_Father: {fileID: 5}
-  m_LocalPosition: {x: 0, y: 1.2, z: 0}
+  m_LocalPosition: {x: 0, y: 1.8, z: -8}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
---- !u &9
+--- !u!108 &8
 Camera:
   m_Name: Camera
-  m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fff7beb3e3a74089ac08efea4a3c3067, type: 2}
   m_Icon: {fileID: 0}
-  m_Name: Camera
+  m_Name: Main Camera
   m_EditorClassIdentifier: Camera
   m_PrefabParent: {fileID: 0}
   m_PrefabInternal: {fileID: 0}
@@ -87,87 +77,54 @@ Camera:
   m_TargetDisplay: 0
   m_TargetEye: 0
   m_HDR: 0
-  m_AllowMSAA: 0
+  m_AllowMSAA: 1
   m_AllowDynamicResolution: 0
   m_ForceIntoRP: 0
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
   m_StereoMirrored: 0
-  m_NearClipPlane: 0.3
-  m_FarClipPlane: 1000
+  m_NearClipPlane: 0.1
+  m_FarClipPlane: 2000
   m_FieldOfView: 90
   m_OffsetNearClipPlane: 0
   m_OpacitySortLayer: 0
-  m_OpaqueSortMode: 0
-  m_OcclusionCulling: 0
+  m_OpaqueSortMode: 1
+  m_OcclusionCulling: 1
   m_StereoTargetEye: 0
   m_ConvergenceMode: 0
   m_StereoMirrored: 0
   m_StereoFocalLength: 0
---- !u!114 &10
+--- !u!114 &9
 MonoBehaviour:
   m_Name: AudioListener
   m_EditorClassIdentifier: AudioListener
---- !u!4 &11
+--- !u!4 &10
 Transform:
-  m_Name: Car
+  m_Name: EnvironmentRoot
   m_Father: {fileID: 0}
-  m_LocalPosition: {x: 0, y: 0.5, z: 0}
-  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
---- !u &12
-MonoBehaviour:
-  m_Name: CarTrunkController
-  m_EditorClassIdentifier: CarTrunkController
---- !u!1 &13
-Transform:
-  m_Name: CarTrunk
-  m_Father: {fileID: 11}
-  m_LocalPosition: {x: 0, y: -1, z: 1.5}
-  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
---- !u &14
-MonoBehaviour:
-  m_Name: BoxCollider
-  m_EditorClassIdentifier: BoxCollider
---- !u!4 &15
-Transform:
-  m_Name: RangerCabin
-  m_Father: {fileID: 0}
-  m_LocalPosition: {x: 0, y: 0, z: 50}
-  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
---- !u!4 &16
-Transform:
-  m_Name: CabinDoor
-  m_Father: {fileID: 15}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
---- !u &17
-MonoBehaviour:
-  m_Name: BoxCollider
-  m_EditorClassIdentifier: BoxCollider
---- !u!4 &18
+--- !u!4 &11
 Transform:
-  m_Name: Light
-  m_Father: {fileID: 0}
-  m_LocalPosition: {x: 0, y: 20, z: 25}
-  m_LocalRotation: {w: 1, x: 0.5, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
---- !u!108 &19
+  m_Name: SkyPortal
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: 0, y: 500, z: 0}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1000, y: 1000, z: 1000}
+--- !u!107 &12
 Light:
-  m_Name: Directional Light
+  m_Name: Sky Light
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fff7beb3e3a74089ac08efea4a3c3067, type: 2}
   m_Icon: {fileID: 0}
-  m_Name: Directional Light
+  m_Name: Sky Light
   m_EditorClassIdentifier: Light
   m_PrefabParent: {fileID: 0}
   m_PrefabInternal: {fileID: 0}
   m_Enabled: 1
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 0.1
+  m_Color: {r: 0.02, g: 0.01, b: 0.03, a: 1}
+  m_Intensity: 0.001
   m_BounceIntensity: 0.5
   m_Shadows: 0
   m_ShadowResolution: 0
@@ -189,57 +146,109 @@ Light:
   m_ShadowDepthBiasFarPlane: 0
   m_ShadowMaxDistance: 0
   m_ShadowUseContactShadows: 0
+--- !u!4 &13
+Transform:
+  m_Name: Ground
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: 0, y: -1, z: 0}
+  m_LocalRotation: {w: 0.92388, x: 0, y: 0, z: 0.382683}
+  m_LocalScale: {x: 500, y: 1, z: 500}
+--- !u &14
+MonoBehaviour:
+  m_Name: GroundMaterial
+  m_EditorClassIdentifier: GroundMaterial
+--- !u!4 &15
+Transform:
+  m_Name: ForestZone
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: -100, y: 0, z: 0}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 200, y: 1, z: 200}
+--- !u &16
+MonoBehaviour:
+  m_Name: ForestFog
+  m_EditorClassIdentifier: ForestFog
+--- !u &17
+MonoBehaviour:
+  m_Name: TreeCluster
+  m_EditorClassIdentifier: TreeCluster
+--- !u!4 &18
+Transform:
+  m_Name: OldRoad
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: 0, y: 0, z: -50}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 300, y: 1, z: 1}
+--- !u &19
+MonoBehaviour:
+  m_Name: RoadSurface
+  m_EditorClassIdentifier: RoadSurface
 --- !u!4 &20
 Transform:
-  m_Name: Enemy
-  m_Father: {fileID: 0}
-  m_LocalPosition: {x: 10, y: 1, z: 25}
+  m_Name: AbandonedCar
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: 10, y: 0.5, z: -30}
+  m_LocalRotation: {w: 0.707107, x: 0, y: 0, z: 0.707107}
+  m_LocalScale: {x: 2, y: 1, z: 4}
+--- !u &20
+MonoBehaviour:
+  m_Name: CarDoorOpen
+  m_EditorClassIdentifier: CarDoorOpen
+--- !u &21
+MonoBehaviour:
+  m_Name: TrunkInteraction
+  m_EditorClassIdentifier: TrunkInteraction
+--- !u!4 &22
+Transform:
+  m_Name: RangerStation
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: 0, y: 0, z: 80}
+  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 2, y: 1, z: 2}
+--- !u &23
+MonoBehaviour:
+  m_Name: StationDoor
+  m_EditorClassIdentifier: StationDoor
+--- !u &24
+MonoBehaviour:
+  m_Name: CabinInterior
+  m_EditorClassIdentifier: CabinInterior
+--- !u!4 &25
+Transform:
+  m_Name: EnemySpawn
+  m_Father: {fileID: 10}
+  m_LocalPosition: {x: 50, y: 1, z: 20}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
---- !u &21
+--- !u &26
 MonoBehaviour:
   m_Name: HorrorEnemy
   m_EditorClassIdentifier: HorrorEnemy
---- !u!114 &22
+--- !u &27
 MonoBehaviour:
-  m_Name: Ground
-  m_EditorClassIdentifier: Ground
---- !u &23
-MonoBehaviour:
-  m_Name: BoxCollider
-  m_EditorClassIdentifier: BoxCollider
---- !u!4 &24
+  m_Name: PlayerStart
+  m_EditorClassIdentifier: PlayerStart
+--- !u!4 &28
 Transform:
-  m_Name: TrunkInteraction
-  m_Father: {fileID: 13}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
---- !u &25
-MonoBehaviour:
-  m_Name: BoxCollider
-  m_EditorClassIdentifier: BoxCollider
---- !u!1 &26
-Transform:
-  m_Name: FlickerLight
+  m_Name: LightProbe
   m_Father: {fileID: 0}
-  m_LocalPosition: {x: 0, y: 3, z: 0}
+  m_LocalPosition: {x: 0, y: 5, z: 0}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
---- !u!107 &27
+--- !u!107 &29
 Light:
-  m_Name: Point Light
+  m_Name: Moon Light
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fff7beb3e3a74089ac08efea4a3c3067, type: 2}
   m_Icon: {fileID: 0}
-  m_Name: Point Light
+  m_Name: Moon Light
   m_EditorClassIdentifier: Light
   m_PrefabParent: {fileID: 0}
   m_PrefabInternal: {fileID: 0}
   m_Enabled: 1
-  m_Color: {r: 1, g: 0.9, b: 0.8, a: 1}
-  m_Intensity: 0.5
-  m_BounceIntensity: 0.5
+  m_Color: {r: 0.1, g: 0.1, b: 0.15, a: 1}
+  m_Intensity: 0.05
+  m_BounceIntensity: 0.3
   m_Shadows: 0
   m_ShadowResolution: 0
   m_ShadowCustomResolution: -1
@@ -260,7 +269,7 @@ Light:
   m_ShadowDepthBiasFarPlane: 0
   m_ShadowMaxDistance: 0
   m_ShadowUseContactShadows: 0
---- !u &28
+--- !u &30
 MonoBehaviour:
-  m_Name: FlickerLight
-  m_EditorClassIdentifier: FlickerLight
+  m_Name: Directional Light
+  m_EditorClassIdentifier: Directional Light
