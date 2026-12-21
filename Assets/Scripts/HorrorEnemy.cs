@@ -2,69 +2,119 @@ using UnityEngine;
 
 public class HorrorEnemy : MonoBehaviour
 {
-    [Header("Movement")]
-    public float moveSpeed = 2.5f;
+    [Header("Movement Settings")]
+    public float patrolSpeed = 2f;
+    public float chaseSpeed = 4f;
     public float patrolDistance = 10f;
+    public float detectionRange = 8f;
 
-    [Header("Horror Effects")]
-    public float flickerIntensity = 0.7f;
-    public float flickerSpeed = 1.2f;
+    [Header("Audio")]
+    public AudioClip footstepsSound;
+    public AudioClip chaseSound;
+    public AudioClip attackSound;
 
+    private Transform playerTransform;
+    private Vector3 startPosition;
     private Vector3 patrolPoint;
     private Vector3 direction;
-    private float timer;
-    private Material flickerMaterial;
-    private float blinkTimer;
-    private bool isBlinking;
+    private bool isChasing = false;
+    private bool canPatrol = false;
+
+    private AudioSource audioSource;
+    private float lastFootstepTime;
+    private float footstepInterval = 0.5f;
+
+    private void Awake()
+    {
+        startPosition = transform.position;
+        patrolPoint = transform.position + Vector3.right * patrolDistance;
+        direction = Vector3.right.normalized;
+        audioSource = GetComponent<AudioSource>();
+        if (audioSource == null)
+            audioSource = gameObject.AddComponent<AudioSource>();
+
+        playerTransform = Camera.main?.transform;
+    }
 
     private void Start()
     {
-        patrolPoint = transform.position + Vector3.right * patrolDistance;
-        direction = (patrolPoint - transform.position).normalized;
-        timer = 0f;
-
-        // Create material instance for flicker effect
-        if (GetComponent<Renderer>() != null)
-        {
-            var renderer = GetComponent<Renderer>();
-            flickerMaterial = renderer.material;
-        }
+        canPatrol = true;
     }
 
     private void Update()
     {
-        HandleMovement();
-        HandleFlicker();
-    }
+        if (!canPatrol) return;
 
-    private void HandleMovement()
-    {
-        // Patrol movement
-        transform.Translate(direction * moveSpeed * Time.deltaTime, Space.World);
-
-        // Turn around at patrol point
-        if (Vector3.Distance(transform.position, patrolPoint) < 0.1f)
+        if (playerTransform != null)
         {
-            direction = -direction;
+            float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
+
+            if (distanceToPlayer < detectionRange)
+            {
+                StartChase();
+            }
+            else
+            {
+                StopChase();
+            }
+        }
+
+        if (isChasing && playerTransform != null)
+        {
+            Vector3 dirToPlayer = (playerTransform.position - transform.position).normalized;
+            transform.position += dirToPlayer * chaseSpeed * Time.deltaTime;
+            transform.LookAt(playerTransform);
+        }
+        else if (!isChasing)
+        {
+            transform.Translate(direction * patrolSpeed * Time.deltaTime, Space.World);
+
+            if (Vector3.Distance(transform.position, patrolPoint) < 0.1f)
+            {
+                direction = -direction;
+            }
+
+            PlayFootstepSound();
         }
     }
 
-    private void HandleFlicker()
+    private void StartChase()
     {
-        // Flicker effect
-        blinkTimer -= Time.deltaTime;
-        if (blinkTimer <= 0 && !isBlinking)
+        if (!isChasing)
         {
-            isBlinking = true;
-            flickerMaterial.SetFloat("_Flicker", Random.Range(0.1f, 1f));
-            Invoke("ResetBlink", 0.3f);
-            blinkTimer = 0.5f;
+            isChasing = true;
+            if (audioSource != null && chaseSound != null)
+            {
+                audioSource.clip = chaseSound;
+                audioSource.loop = true;
+                audioSource.Play();
+            }
         }
     }
 
-    private void ResetBlink()
+    private void StopChase()
     {
-        isBlinking = false;
-        flickerMaterial.SetFloat("_Flicker", 0f);
+        if (isChasing)
+        {
+            isChasing = false;
+            if (audioSource != null)
+            {
+                audioSource.Stop();
+                audioSource.loop = false;
+            }
+        }
+    }
+
+    private void PlayFootstepSound()
+    {
+        if (footstepsSound != null && audioSource != null)
+        {
+            lastFootstepTime -= Time.deltaTime;
+            if (lastFootstepTime <= 0f)
+            {
+                audioSource.PlayOneShot(footstepsSound, 0.3f);
+                lastFootstepTime = footstepInterval;
+            }
+        }
     }
 }

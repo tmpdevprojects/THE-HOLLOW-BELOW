@@ -8,7 +8,6 @@ public class GameManager : MonoBehaviour
     private void Start()
     {
         CurrentState = GameState.Menu;
-        Debug.Log("Game started in Menu state.");
     }
 
     public void StartGame()
@@ -16,7 +15,8 @@ public class GameManager : MonoBehaviour
         if (CurrentState == GameState.Menu)
         {
             CurrentState = GameState.Playing;
-            Debug.Log("Game started.");
+            // Load the game scene
+            SceneManager.LoadScene("Game");
         }
     }
 
@@ -25,7 +25,9 @@ public class GameManager : MonoBehaviour
         if (CurrentState == GameState.Playing)
         {
             CurrentState = GameState.Paused;
-            Debug.Log("Game paused.");
+            Time.timeScale = 0;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
         }
     }
 
@@ -34,13 +36,16 @@ public class GameManager : MonoBehaviour
         if (CurrentState == GameState.Paused)
         {
             CurrentState = GameState.Playing;
-            Debug.Log("Game resumed.");
+            Time.timeScale = 1;
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
         }
     }
 
     public void GameOver()
     {
         CurrentState = GameState.GameOver;
-        Debug.Log("Game Over.");
+        Time.timeScale = 1;
+        Debug.Log("Game Over");
     }
 }
