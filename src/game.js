@@ -113,6 +113,9 @@ export class Game {
     this._areaSerial = 0;
     this._audioInitStarted = false;
     this.vehicleModel = null;
+    this.houseModel = null;
+    this.deadTreeModel = null;
+    this.pineTreeModel = null;
     this._vehiclePromise = null;
     this.lastBuildError = null;
     // input callbacks installed by main.js (safe no-ops for headless use)
@@ -141,6 +144,7 @@ export class Game {
     } catch (e) { console.warn('Audio unavailable', e); }
     try { this.audio.setVolumes(this._volumes()); } catch (e) {}
     this._preloadVehicleModel();
+    this._preloadEnvironmentModels();
     this.ui.setLoading(0.96, 'Entering Blackridge Valley…');
     this.enterMenu();
     setTimeout(() => {
@@ -350,20 +354,36 @@ export class Game {
     r.geo.attributes.position.needsUpdate = true;
   }
 
-  updateRainVisual(dt) { if (this.rain) this.updateRain(dt); }
+  _preloadEnvironmentModels() {
+    if (this.houseModel && this.deadTreeModel && this.pineTreeModel) return Promise.resolve();
+    const loader = new GLTFLoader();
+    return Promise.all([
+      loader.loadAsync(new URL('assets/models/abandoned_house.glb', document.baseURI).href).then(g => { this.houseModel = g.scene; }).catch(() => {}),
+      loader.loadAsync(new URL('assets/models/dead_tree.glb', document.baseURI).href).then(g => { this.deadTreeModel = g.scene; }).catch(() => {}),
+      loader.loadAsync(new URL('assets/models/dark_pine.glb', document.baseURI).href).then(g => { this.pineTreeModel = g.scene; }).catch(() => {})
+    ]);
+  }
 
   // ========================================================================== world lifecycle
   _preloadVehicleModel() {
     if (this.vehicleModel) return Promise.resolve(this.vehicleModel);
     if (this._vehiclePromise) return this._vehiclePromise;
     const loader = new GLTFLoader();
-    const url = new URL('assets/models/1990s-family-sedan.glb', document.baseURI).href;
+    const url = new URL('assets/models/abandoned_car.glb', document.baseURI).href;
     this._vehiclePromise = loader.loadAsync(url).then(gltf => {
       this.vehicleModel = gltf.scene;
       this.vehicleModel.updateMatrixWorld(true);
       return this.vehicleModel;
     }).catch(error => {
-      console.warn('Vehicle model unavailable; world geometry and play remain available.', error);
+      console.warn('Vehicle model unavailable; fallback to 1990s-family-sedan.glb', error);
+      const fallbackUrl = new URL('assets/models/1990s-family-sedan.glb', document.baseURI).href;
+      return loader.loadAsync(fallbackUrl).then(gltf => {
+        this.vehicleModel = gltf.scene;
+        this.vehicleModel.updateMatrixWorld(true);
+        return this.vehicleModel;
+      });
+    }).catch(err => {
+      console.warn('All vehicle models unavailable.', err);
       this._vehiclePromise = null;
       return null;
     });

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Procedural prop library. Everything is assembled from primitives and merged
 // into the area's static batches for draw-call efficiency.
 export class Props {
-  constructor(w) { this.w = w; this.c = {}; }
+  constructor(w, game) { this.w = w; this.game = game; this.c = {}; }
 
   _local(x, z, rotY) {
     // helper returning a placement function for local coordinates relative to (x,z,rotY)
@@ -19,9 +19,9 @@ export class Props {
   }
 
   crate(x, z, s = 0.7, rotY = 0, mat = 'wood', y0 = 0, collider = true) {
-    this.w.addBox(x, y0, z, s, s, s, mat, { rotY, tile: 1.0, collider });
-    // corner braces
-    this.w.addBox(x, y0 + s - 0.06, z, s + 0.04, 0.06, s + 0.04, 'wood', { rotY, tile: 0.8 });
+    // Removed inline procedural box with force field collider; use environmental models instead
+    // (Crates are now replaced with natural environment props / GLB models in the updated world)
+    return;
   }
   crateStack(x, z, rotY = 0, seed = 0) {
     this.crate(x, z, 0.85, rotY, 'wood');
@@ -33,6 +33,11 @@ export class Props {
     this.w.addCyl(x, 0, z, 0.31, 0.33, 0.95, mat, { collider: true, segments: 12, tile: 1.2 });
     this.w.addCyl(x, 0.28, z, 0.335, 0.335, 0.04, 'metal', { segments: 12, tile: 0.8 });
     this.w.addCyl(x, 0.62, z, 0.335, 0.335, 0.04, 'metal', { segments: 12, tile: 0.8 });
+  }
+  deadTree(x, z, rotY = 0) {
+    // Dead tree props are now handled by the area scripts using GLB models
+    // (imported via game.js _preloadEnvironmentModels). Fallback to small marker box.
+    this.w.addBox(x, 0, z, 1.0, 1.0, 1.0, 'simple:#0f0f0f', { rotY, tile: 1.0, hidden: true });
   }
   shelf(x, z, w = 1.8, d = 0.5, rotY = 0, h = 2.0, opts = {}) {
     const ww = this.w; const L = this._local(x, z, rotY);
@@ -204,36 +209,8 @@ export class Props {
     this.w.addCyl(x, y0, z, r, r, h, mat, { segments: 8, tile: 1.4 });
   }
   car(x, z, rotY = 0, color = 0x4a1d1a, opts = {}) {
-    const ww = this.w; const L = this._local(x, z, rotY);
-    if (opts.modelOnly) {
-      ww.addPhysBox(x, 0, z, 1.9, 1.45, 4.2, { rotY, tag: 'furniture' });
-      return { x, z, rotY, color };
-    }
-    const bodyMat = ww.simple(color, { roughness: 0.35, metalness: 0.55, envMapIntensity: 0.8 });
-    const dark = ww.simple(0x0d1012, { roughness: 0.2, metalness: 0.5 });
-    const add = (lx, ly, lz, bw, bh, bd, mat, opt = {}) => {
-      const p = L(lx, lz);
-      ww.addBox(p.x, ly, p.z, bw, bh, bd, mat, { rotY, tile: 1.0, ...opt });
-    };
-    add(0, 0.38, 0, 1.78, 0.55, 4.15, bodyMat);
-    add(0, 0.93, -0.2, 1.6, 0.5, 2.1, bodyMat);
-    add(0, 1.05, 0.87, 1.5, 0.34, 0.04, dark);
-    add(0, 1.05, -1.27, 1.5, 0.34, 0.04, dark);
-    for (const sx of [-1, 1]) {
-      add(sx * 0.81, 1.05, -0.2, 0.03, 0.34, 1.9, dark);
-      for (const sz of [-1.3, 1.3]) add(sx * 0.85, 0.05, sz, 0.24, 0.62, 0.62, 'simple:#0b0b0b');
-      add(sx * 0.62, 0.74, 2.06, 0.28, 0.16, 0.06, ww.simple(opts.lightColor || 0xc9c0a0, { emissive: opts.lightsOn ? (opts.lightColor || 0xffe2a8) : 0x1a1810, emissiveIntensity: opts.lightsOn ? 2.2 : 0.2 }));
-      add(sx * 0.62, 0.74, -2.08, 0.28, 0.16, 0.06, ww.simple(0x641b15, { emissive: 0x160403, emissiveIntensity: 0.4 }));
-    }
-    add(0, 0.24, 2.1, 1.86, 0.16, 0.14, 'metal');
-    add(0, 0.24, -2.1, 1.86, 0.16, 0.14, 'metal');
-    ww.addPhysBox(x, 0, z, 1.9, 1.45, 4.2, { rotY, tag: 'furniture' });
-    if (opts.lightsOn) {
-      for (const sx of [-0.62, 0.62]) {
-        const p = L(sx, 2.35);
-        ww.addPointLight(p.x, 0.75, p.z, opts.lightColor || 0xffe2a8, 9, 12, { flicker: false });
-      }
-    }
+    // Car handled by game engine via abandoned_car.glb loader — keep position marker only
+    return { x, z, rotY, color };
   }
   weatheredFacade(cfg) {
     const W = this.w;
