@@ -11,7 +11,7 @@ RenderSettings:
   m_Fog: 1
   m_FogColor: {r: 0.05, g: 0.05, b: 0.08, a: 1}
   m_FogMode: 1
-  m_FogDensity: 0.02
+  m_FogDensity: 0.022
   m_LinearFogStart: 0
   m_LinearFogEnd: 400
   m_AmbientSkyColor: {r: 0.08, g: 0.06, b: 0.1, a: 1}
@@ -120,7 +120,7 @@ MonoBehaviour:
 Transform:
   m_Name: CarPort
   m_Father: {fileID: 10}
-  m_LocalPosition: {x: -10, y: 0, z: 20}
+  m_LocalPosition: {x: -8, y: 0, z: 15}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1.5, y: 1, z: 3}
 --- !u &14
@@ -129,13 +129,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: CarTrunk
 --- !u &15
 MonoBehaviour:
-  m_Name: BrokenWindow
-  m_EditorClassIdentifier: BrokenWindow
+  m_Name: BrokenWindowSouth
+  m_EditorClassIdentifier: BrokenWindowSouth
 --- !u &16
 Transform:
   m_Name: ForestPathStart
   m_Father: {fileID: 10}
-  m_LocalPosition: {x: 30, y: 0, z: -20}
+  m_LocalPosition: {x: 25, y: 0, z: -15}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
 --- !u &17
@@ -144,9 +144,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: PathMarker
 --- !u &18
 Transform:
-  m_Name: EnemyPatrolArea
+  m_Name: EnemyPatrolZone
   m_Father: {fileID: 10}
-  m_LocalPosition: {x: -30, y: 1, z: 40}
+  m_LocalPosition: {x: -40, y: 1, z: 35}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
 --- !u &19
@@ -172,7 +172,7 @@ Light:
   m_PrefabInternal: {fileID: 0}
   m_Enabled: 1
   m_Color: {r: 1, g: 0.95, b: 0.85, a: 1}
-  m_Intensity: 2.0
+  m_Intensity: 2.2
   m_BounceIntensity: 0.5
   m_Shadows: 0
   m_ShadowResolution: 0

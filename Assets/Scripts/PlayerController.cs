@@ -4,26 +4,26 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(CharacterController))]
 public class PlayerController : MonoBehaviour
 {
-    [Header("Movement Settings")]
+    [Header("Movement")]
     public float walkSpeed = 4.0f;
     public float sprintSpeed = 8.5f;
     public float crouchSpeed = 2.0f;
     public float jumpHeight = 1.8f;
     public float gravity = -15.0f;
 
-    [Header("Camera Settings")]
+    [Header("Look Settings")]
     public float mouseSensitivity = 2.0f;
-    public float minX look = -90f;
-    public float maxX look = 90f;
+    public float minXLook = -90f;
+    public float maxXLook = 90f;
 
     [Header("Footstep Settings")]
     public float footstepInterval = 0.45f;
-    public AudioClip footstepGravel;
-    public AudioClip footstepConcrete;
-    public AudioClip footstepWood;
-    public AudioClip footstepMetal;
-    public AudioClip breathSound;
-    public float breathInterval = 5.0f;
+    public AudioClip[] footstepClipsGravel;
+    public AudioClip[] footstepClipsConcrete;
+    public AudioClip[] footstepClipsWood;
+    public AudioClip[] footstepClipsMetal;
+    public AudioClip[] footstepClipsLeaves;
+    public AudioClip[] footstepClipsIce;
 
     [Header("Player State")]
     public float stamina = 100f;
@@ -32,68 +32,36 @@ public class PlayerController : MonoBehaviour
     public float staminaRegeneration = 1.0f;
     public bool canSprint = true;
 
-    [Header("Look Constraints")]
-    public bool lockCursor = true;
-    public bool invertY = false;
+    [Header("Ground Check")]
+    public Transform groundCheck;
+    public float groundDistance = 0.4f;
+    public LayerMask groundMask;
 
     private CharacterController characterController;
-    private InputAction lookAction;
-    private InputAction moveAction;
-    private InputAction sprintAction;
-    private InputAction jumpAction;
-    private Camera playerCamera;
-    private Vector2 lookInput;
-    private Vector3 moveInput;
     private float verticalVelocity;
     private float nextFootstepTime;
-    private float nextBreathTime;
+    private float nextSprintTime;
+    private Camera playerCamera;
+    private Vector2 moveInput;
+    private Vector2 lookInput;
+    private bool isSprinting;
+    private bool isCrouching;
     private AudioSource audioSource;
-    private Vector2 originalCursorState;
+    private int lastSurfaceType = -1;
 
     private void Awake()
     {
         characterController = GetComponent<CharacterController>();
-        playerCamera = Camera.main;
-
-        // Setup input actions
-        lookAction = new InputAction(type: InputActionType.Button);
-        // Will be configured via Input System package
-
         audioSource = GetComponent<AudioSource>();
         if (audioSource == null)
             audioSource = gameObject.AddComponent<AudioSource>();
 
-        // Initialize cursor state
-        originalCursorState = Cursor.lockState;
-    }
+        playerCamera = Camera.main;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
 
-    private void OnEnable()
-    {
-        if (Mouse.current != null)
-        {
-            lookInput = new Vector2(
-                Mouse.current.delta.x,
-                Mouse.current.delta.y * (invertY ? -1 : 1)
-            );
-        }
-
-        if (Keyboard.current != null)
-        {
-            sprintAction = new InputAction(MapType.Button, "<Keyboard>/leftShift");
-            sprintAction.Enable();
-
-            jumpAction = new InputAction(MapType.Button, "<Keyboard>/space");
-            jumpAction.Enable();
-        }
-
-        Cursor.lockState = lockCursor ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !lockCursor;
-    }
-
-    private void OnDisable()
-    {
-        Cursor.lockState = originalCursorState;
-        Cursor.visible = true;
+        // Initialize footstep timer
+        nextFootstepTime = footstepInterval;
     }
 
     private void Update()
@@ -102,33 +70,30 @@ public class PlayerController : MonoBehaviour
         HandleMovement();
         HandleJump();
         HandleSprint();
-        HandleBreathing();
+        HandleCrouch();
         HandleFootsteps();
     }
 
     private void HandleLook()
     {
-        if (Mouse.current == null) return;
-
-        float mouseX = Mouse.current.delta.x * mouseSensitivity * Time.deltaTime;
-        float mouseY = Mouse.current.delta.y * mouseSensitivity * Time.deltaTime * (invertY ? -1 : 1);
+        // Get mouse input
+        float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity * Time.deltaTime;
+        float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity * Time.deltaTime;
 
         // Rotate player around Y axis
         transform.Rotate(Vector3.up * mouseX);
 
         // Rotate camera around X axis
         float newXRotation = playerCamera.transform.localEulerAngles.x - mouseY;
-        newXRotation = Mathf.Clamp(newXRotation, minX look, maxX look);
+        newXRotation = Mathf.Clamp(newXRotation, minXLook, maxXLook);
         playerCamera.transform.localEulerAngles = new Vector3(newXRotation, transform.eulerAngles.y, 0);
     }
 
     private void HandleMovement()
     {
         // Get WASD input
-        Vector2 input = new Vector2(
-            Input.GetAxis("Horizontal"),
-            Input.GetAxis("Vertical")
-        );
+        float h = Input.GetAxis("Horizontal");
+        float v = Input.GetAxis("Vertical");
 
         // Calculate move direction in world space
         Vector3 forward = playerCamera.transform.forward;
@@ -139,11 +104,11 @@ public class PlayerController : MonoBehaviour
         forward = forward.normalized;
         right = right.normalized;
 
-        moveInput = (forward * input.y + right * input.x).normalized;
+        moveInput = new Vector3(h, 0, v).normalized;
 
-        // Determine speed based on state
+        // Determine speed
         float currentSpeed = walkSpeed;
-        if (canSprint && sprintAction.IsPressed() && stamina > 10f)
+        if (canSprint && isSprinting && stamina > 15f)
         {
             currentSpeed = sprintSpeed;
             stamina -= sprintCost * Time.deltaTime;
@@ -153,9 +118,9 @@ public class PlayerController : MonoBehaviour
             stamina = Mathf.Min(maxStamina, stamina + staminaRegeneration * Time.deltaTime);
         }
 
-        // Apply movement
+        // Move the character
         Vector3 move = moveInput * currentSpeed * Time.deltaTime;
-        characterController.Move(move);
+        characterController.Move(move * Time.deltaTime);
 
         // Apply gravity
         if (!characterController.isGrounded)
@@ -165,13 +130,13 @@ public class PlayerController : MonoBehaviour
         }
         else
         {
-            verticalVelocity = -0.5f; // Small push to keep character grounded
+            verticalVelocity = -0.5f; // Small push to keep grounded
         }
     }
 
     private void HandleJump()
     {
-        if (jumpAction.WasPressedThisFrame && characterController.isGrounded)
+        if (Input.GetKeyDown(KeyCode.Space) && characterController.isGrounded)
         {
             verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
         }
@@ -179,19 +144,26 @@ public class PlayerController : MonoBehaviour
 
     private void HandleSprint()
     {
-        // Already handled in movement - stamina management there
+        if (Input.GetKey(KeyCode.LeftShift) && canSprint && stamina > 15f && !isCrouching)
+        {
+            isSprinting = true;
+        }
+        else
+        {
+            isSprinting = false;
+        }
     }
 
-    private void HandleBreathing()
+    private void HandleCrouch()
     {
-        nextBreathTime -= Time.deltaTime;
-        if (nextBreathTime <= 0f && breathSound != null)
+        if (Input.GetKey(KeyCode.LeftCtrl))
         {
-            if (audioSource != null)
-            {
-                audioSource.PlayOneShot(breathSound, 0.2f);
-            }
-            nextBreathTime = breathInterval;
+            isCrouching = true;
+            // Reduce footstep noise when crouching
+        }
+        else
+        {
+            isCrouching = false;
         }
     }
 
@@ -205,10 +177,45 @@ public class PlayerController : MonoBehaviour
         nextFootstepTime -= Time.deltaTime;
         if (nextFootstepTime <= 0f && audioSource != null)
         {
-            // Determine surface type based on position or tag
-            float volume = 0.3f + (stamina / maxStamina) * 0.2f;
-            audioSource.PlayOneShot(footstepGravel, volume);
-            nextFootstepTime = footstepInterval / moveMagnitude;
+            // Determine surface type - simplified: check ground normal or tag
+            int surfaceIndex = lastSurfaceType;
+            if (surfaceIndex < 0 || surfaceIndex > 5) surfaceIndex = 0; // default to gravel
+
+            AudioClip[] surfaceClips = GetSurfaceClips(surfaceIndex);
+            if (surfaceClips != null && surfaceClips.Length > 0)
+            {
+                AudioClip clip = surfaceClips[UnityEngine.Random.Range(0, surfaceClips.Length)];
+                float volume = footstepVolume * (isCrouching ? 0.6f : 1.0f);
+                audioSource.PlayOneShot(clip, volume);
+            }
+
+            // Reset timer based on speed
+            float baseInterval = footstepInterval;
+            if (isSprinting) baseInterval *= 0.6f;
+            nextFootstepTime = baseInterval;
         }
+    }
+
+    private AudioClip[] GetSurfaceClips(int surfaceIndex)
+    {
+        switch (surfaceIndex)
+        {
+            case 0: return footstepClipsGravel;
+            case 1: return footstepClipsConcrete;
+            case 2: return footstepClipsWood;
+            case 3: return footstepClipsMetal;
+            case 4: return footstepClipsLeaves;
+            case 5: return footstepClipsIce;
+            default: return footstepClipsGravel;
+        }
+    }
+
+    /// <summary>
+    /// Call this when walking on a specific surface type
+    /// </summary>
+    /// <param name="surfaceType">0=gravel, 1=concrete, 2=wood, 3=metal, 4=leaves, 5=ice</param>
+    public void SetSurfaceType(int surfaceType)
+    {
+        lastSurfaceType = surfaceType;
     }
 }

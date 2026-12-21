@@ -5,40 +5,41 @@ using UnityEngine.AI;
 public class HorrorEnemy : MonoBehaviour
 {
     [Header("Enemy Stats")]
-    public float moveSpeed = 3.5f;
-    public float chaseSpeed = 7.0f;
-    public float detectionRadius = 12f;
-    public float hearingRadius = 20f;
-    public float lineOfSightAngle = 110f;
+    public float moveSpeed = 3.0f;
+    public float chaseSpeed = 7.5f;
+    public float detectionRadius = 15f;
+    public float hearingRadius = 25f;
+    public float lineOfSightAngle = 120f;
 
     [Header("Audio")]
-    public AudioClip footstepClips[4];
+    public AudioClip footstepClips[3];
     public AudioClip chaseMusic;
     public AudioClip growlClip;
     public AudioClip attackClip;
     public AudioClip painClip;
-    public float footstepVolume = 0.35f;
-    public float chaseVolume = 0.7f;
+    public float footstepVolume = 0.3f;
+    public float chaseVolume = 0.8f;
 
-    [Header("Behavior")]
+    [Header("Behavior Settings")]
     public bool canPatrol = true;
     public bool canChase = true;
-    public float patrolWaitTime = 3f;
-    public float resetChaseTime = 15f;
+    public float patrolWaitTime = 4f;
+    public float resetChaseTime = 20f;
+    public float fieldOfViewHeight = 1.7f;
 
     private NavMeshAgent navAgent;
     private Transform playerTransform;
-    private AudioSource audioSource;
+    private AudioSource enemyAudioSource;
+    private AudioManager audioManager;
     private bool isChasing = false;
     private bool hasSeenPlayer = false;
     private float lastSeenPlayerTime;
     private float chaseStartTime;
     private Vector3 lastKnownPlayerPosition;
-    private Quaternion originalRotation;
-    private float patrolTimer;
-    private int patrolIndex = 0;
+    private bool isPatrolling = true;
+    private int currentPatrolIndex = 0;
     private Transform[] patrolPoints;
-    private AudioManager audioManager;
+    private float patrolTimer = 0f;
 
     private void Awake()
     {
@@ -46,9 +47,9 @@ public class HorrorEnemy : MonoBehaviour
         navAgent.speed = moveSpeed;
         navAgent.autoBraking = false;
 
-        audioSource = GetComponent<AudioSource>();
-        if (audioSource == null)
-            audioSource = gameObject.AddComponent<AudioSource>();
+        enemyAudioSource = GetComponent<AudioSource>();
+        if (enemyAudioSource == null)
+            enemyAudioSource = gameObject.AddComponent<AudioSource>();
 
         // Find audio manager
         if (AudioManager.Instance != null)
@@ -56,12 +57,7 @@ public class HorrorEnemy : MonoBehaviour
         else
             audioManager = FindObjectOfType<AudioManager>();
 
-        originalRotation = transform.rotation;
-    }
-
-    private void Start()
-    {
-        // Setup patrol points if they exist as children
+        // Set up patrol points if they exist as children under "PatrolPoints"
         Transform patrolParent = transform.Find("PatrolPoints");
         if (patrolParent != null)
         {
@@ -75,6 +71,18 @@ public class HorrorEnemy : MonoBehaviour
         lastKnownPlayerPosition = transform.position;
     }
 
+    private void Start()
+    {
+        if (patrolPoints != null && patrolPoints.Length > 0)
+        {
+            // Start at first patrol point
+            if (patrolPoints[currentPatrolIndex] != null)
+            {
+                navAgent.SetDestination(patrolPoints[currentPatrolIndex].position);
+            }
+        }
+    }
+
     private void Update()
     {
         if (playerTransform == null)
@@ -83,24 +91,23 @@ public class HorrorEnemy : MonoBehaviour
         if (playerTransform != null)
         {
             CheckDetection();
-            CheckHearing();
-
-            if (isChasing)
-            {
-                ChasePlayer();
-                CheckChaseReset();
-            }
         }
 
-        // Patrol behavior
+        // Patrol behavior when not chasing
         if (!isChasing && canPatrol && patrolPoints != null && patrolPoints.Length > 0)
         {
             Patrol();
+        }
+        else if (isChasing && playerTransform != null)
+        {
+            ChasePlayer();
         }
     }
 
     private void CheckDetection()
     {
+        if (playerTransform == null) return;
+
         float distanceToPlayer = Vector3.Distance(transform.position, playerTransform.position);
 
         // Check line of sight
@@ -108,6 +115,7 @@ public class HorrorEnemy : MonoBehaviour
 
         if (directionToPlayer != Vector3.zero)
         {
+            // Check angle relative to enemy forward
             float angle = Vector3.Angle(transform.forward, directionToPlayer);
 
             // If player is within detection angle
@@ -116,10 +124,13 @@ public class HorrorEnemy : MonoBehaviour
                 // Check if player is within detection radius
                 if (distanceToPlayer < detectionRadius)
                 {
-                    // Simple linecast check for LoS
-                    RaycastHit hit;
-                    if (Physics.Linecast(transform.position + Vector3.up * 1.5f, playerTransform.position + Vector3.up * 1.5f, out hit))
+                    // Linecast check for line of sight
+                    Vector3 startPoint = transform.position + Vector3.up * fieldOfViewHeight;
+                    Vector3 endPoint = playerTransform.position + Vector3.up * fieldOfViewHeight;
+
+                    if (Physics.Linecast(startPoint, endPoint, out RaycastHit hit))
                     {
+                        // If linecast hits player, we have direct line of sight
                         if (hit.collider != null && hit.collider.CompareTag("Player"))
                         {
                             hasSeenPlayer = true;
@@ -131,35 +142,53 @@ public class HorrorEnemy : MonoBehaviour
                                 StartChase();
                             }
                         }
+                        // If linecast hits something else, player is obscured but still detected
+                        else if (hit.collider != null && !hit.collider.CompareTag("Player"))
+                        {
+                            // Player is behind obstacle - still detect but don't chase immediately
+                            hasSeenPlayer = true;
+                            lastSeenPlayerTime = Time.time;
+                        }
+                    }
+                    else
+                    {
+                        // No obstruction - direct line of sight to player
+                        // (Linecast from above player height to above enemy height)
+                        hasSeenPlayer = true;
+                        lastSeenPlayerTime = Time.time;
+                        lastKnownPlayerPosition = playerTransform.position;
+
+                        if (!isChasing && canChase)
+                        {
+                            StartChase();
+                        }
                     }
                 }
             }
         }
     }
 
-    private void CheckHearing()
-    {
-        // Could add logic here for hearing player noises
-    }
-
     private void StartChase()
     {
-        isChasing = true;
-        chaseStartTime = Time.time;
-
-        navAgent.speed = chaseSpeed;
-        navAgent.SetDestination(lastKnownPlayerPosition);
-
-        // Play chase music
-        if (chaseMusic != null && audioManager != null)
+        if (!isChasing)
         {
-            audioManager.PlayOneShot(chaseMusic.name, chaseVolume, true);
-        }
+            isChasing = true;
+            chaseStartTime = Time.time;
 
-        // Play growl
-        if (growlClip != null && audioSource != null)
-        {
-            audioSource.PlayOneShot(growlClip, 0.6f);
+            navAgent.speed = chaseSpeed;
+            navAgent.SetDestination(lastKnownPlayerPosition);
+
+            // Play chase music
+            if (chaseMusic != null && audioManager != null)
+            {
+                audioManager.PlayOneShot(chaseMusic.name, chaseVolume, true);
+            }
+
+            // Play growl
+            if (growlClip != null && enemyAudioSource != null)
+            {
+                enemyAudioSource.PlayOneShot(growlClip, 0.7f);
+            }
         }
     }
 
@@ -170,11 +199,10 @@ public class HorrorEnemy : MonoBehaviour
         lastKnownPlayerPosition = playerTransform.position;
         navAgent.SetDestination(playerTransform.position);
 
-        // Play footsteps if not already
-        if (footstepClips.Length > 0 && audioSource != null)
+        // Footstep sounds during chase (reduced frequency)
+        if (footstepClips.Length > 0 && enemyAudioSource != null)
         {
-            float volume = footstepVolume * chaseVolume;
-            // Don't spam footstep sounds during chase
+            // Don't spam during chase - just occasional audio cues
         }
     }
 
@@ -198,36 +226,35 @@ public class HorrorEnemy : MonoBehaviour
     {
         if (patrolPoints == null || patrolPoints.Length == 0) return;
 
+        // Check if we've reached the current patrol point
         if (!navAgent.hasPath || navAgent.remainingDistance < 0.5f)
         {
-            // reached patrol point
-            if (patrolPoints[patrolIndex] != null)
+            // Wait at patrol point
+            if (patrolPoints[currentPatrolIndex] != null)
             {
-                transform.LookAt(patrolPoints[patrolIndex]);
-                patrolTimer = 0f;
-
-                // Wait at patrol point
                 patrolTimer += Time.deltaTime;
+
+                // Play occasional footstep/ambient audio
+                if (footstepClips.Length > 0 && enemyAudioSource != null && UnityEngine.Random.value < 0.1f)
+                {
+                    enemyAudioSource.PlayOneShot(footstepClips[UnityEngine.Random.Range(0, footstepClips.Length)], footstepVolume);
+                }
+
                 if (patrolTimer >= patrolWaitTime)
                 {
-                    patrolIndex = (patrolIndex + 1) % patrolPoints.Length;
+                    // Move to next patrol point
+                    currentPatrolIndex = (currentPatrolIndex + 1) % patrolPoints.Length;
+                    navAgent.SetDestination(patrolPoints[currentPatrolIndex].position);
+                    patrolTimer = 0f;
                 }
             }
         }
-
-        // Move to next patrol point
-        if (patrolPoints[patrolIndex] != null)
+        else
         {
-            navAgent.SetDestination(patrolPoints[patrolIndex].position);
-
-            // Play footstep sounds
-            if (footstepClips.Length > 0 && audioSource != null)
+            // Moving toward patrol point - occasional audio
+            if (footstepClips.Length > 0 && enemyAudioSource != null && UnityEngine.Random.value < 0.05f)
             {
-                float dist = Vector3.Distance(transform.position, patrolPoints[patrolIndex].position);
-                if (dist > 0.1f)
-                {
-                    audioSource.PlayOneShot(footstepClips[UnityEngine.Random.Range(0, footstepClips.Length)], footstepVolume);
-                }
+                enemyAudioSource.PlayOneShot(footstepClips[UnityEngine.Random.Range(0, footstepClips.Length)], footstepVolume * 0.8f);
             }
         }
     }
@@ -238,9 +265,9 @@ public class HorrorEnemy : MonoBehaviour
         Gizmos.color = new Color(1, 0, 0, 0.1f);
         Gizmos.DrawWireSphere(transform.position, detectionRadius);
 
-        // Draw line of sight angle
-        Gizmos.color = new Color(1, 0, 0, 0.2f);
+        // Draw line of sight angle indicator
+        Gizmos.color = new Color(1, 0.5f, 0, 0.2f);
         Vector3 forward = transform.TransformDirection(Vector3.forward) * detectionRadius;
-        Gizpts.DrawRay(transform.position, forward);
+        Gizmos.DrawRay(transform.position + Vector3.up * fieldOfViewHeight, forward);
     }
 }

@@ -10,8 +10,7 @@
     "com.unity.modules.text": "1.2.0",
     "com.unity.modules.rendering": "1.1.0",
     "com.unity.modules.shadergraph": "1.0.0",
-    "com.unity.rendering.higherdefinition": "10.0.0",
-    "com.unity.postprocessing": "3.0.0"
+    "com.unity.rendering.higherdefinition": "10.0.0"
   },
   "testables": [],
   "tests": {}

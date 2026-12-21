@@ -11,13 +11,13 @@ RenderSettings:
   m_Fog: 1
   m_FogColor: {r: 0.02, g: 0.02, b: 0.03, a: 1}
   m_FogMode: 1
-  m_FogDensity: 0.015
+  m_FogDensity: 0.018
   m_LinearFogStart: 0
   m_LinearFogEnd: 500
   m_AmbientSkyColor: {r: 0.03, g: 0.02, b: 0.05, a: 1}
   m_AmbientEquatorColor: {r: 0.01, g: 0.01, b: 0.02, a: 1}
   m_AmbientGroundColor: {r: 0.005, g: 0.005, b: 0.01, a: 1}
-  m_AmbientIntensity: 0.3
+  m_AmbientIntensity: 0.35
   m_SubtractiveShadowColor: {r: 0.05, g: 0.05, b: 0.08, a: 1}
   m_SkyboxMaterial: {fileID: 0}
   m_Sun: {fileID: 0}
@@ -34,7 +34,7 @@ RenderSettings:
   m_MotionVectors: 1
   m_Tonemapping: 2
   m_WhiteColor: {r: 1, g: 1, b: 1, a: 1}
-  m_Exposure: 1.2
+  m_Exposure: 1.3
   m_HDR: 0
   m_Bloom: 1
   m_Antialiasing: 2
@@ -51,7 +51,7 @@ MonoBehaviour:
 MonoBehaviour:
   m_Name: PlayerController
   m_EditorClassIdentifier: PlayerController
---- !u &6
+--- !u!114 &6
 MonoBehaviour:
   m_Name: CharacterController
   m_EditorClassIdentifier: CharacterController
@@ -107,7 +107,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
 --- !u!4 &11
 Transform:
-  m_Name: SkyPortal
+  m_Name: SkyPortals
   m_Father: {fileID: 10}
   m_LocalPosition: {x: 0, y: 500, z: 0}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
@@ -148,7 +148,7 @@ Light:
   m_ShadowUseContactShadows: 0
 --- !u!4 &13
 Transform:
-  m_Name: Ground
+  m_Name: GroundPlane
   m_Father: {fileID: 10}
   m_LocalPosition: {x: 0, y: -1, z: 0}
   m_LocalRotation: {w: 0.92388, x: 0, y: 0, z: 0.382683}
@@ -161,13 +161,13 @@ MonoBehaviour:
 Transform:
   m_Name: ForestZone
   m_Father: {fileID: 10}
-  m_LocalPosition: {x: -100, y: 0, z: 0}
+  m_LocalPosition: {x: -120, y: 0, z: 0}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 200, y: 1, z: 200}
+  m_LocalScale: {x: 240, y: 1, z: 240}
 --- !u &16
 MonoBehaviour:
-  m_Name: ForestFog
-  m_EditorClassIdentifier: ForestFog
+  m_Name: ForestFogVolume
+  m_EditorClassIdentifier: ForestFogVolume
 --- !u &17
 MonoBehaviour:
   m_Name: TreeCluster
@@ -176,7 +176,7 @@ MonoBehaviour:
 Transform:
   m_Name: OldRoad
   m_Father: {fileID: 10}
-  m_LocalPosition: {x: 0, y: 0, z: -50}
+  m_LocalPosition: {x: 0, y: 0, z: -60}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
   m_LocalScale: {x: 300, y: 1, z: 1}
 --- !u &19
@@ -187,9 +187,9 @@ MonoBehaviour:
 Transform:
   m_Name: AbandonedCar
   m_Father: {fileID: 10}
-  m_LocalPosition: {x: 10, y: 0.5, z: -30}
+  m_LocalPosition: {x: 15, y: 0.5, z: -35}
   m_LocalRotation: {w: 0.707107, x: 0, y: 0, z: 0.707107}
-  m_LocalScale: {x: 2, y: 1, z: 4}
+  m_LocalScale: {x: 2.5, y: 1.2, z: 5}
 --- !u &20
 MonoBehaviour:
   m_Name: CarDoorOpen
@@ -202,9 +202,9 @@ MonoBehaviour:
 Transform:
   m_Name: RangerStation
   m_Father: {fileID: 10}
-  m_LocalPosition: {x: 0, y: 0, z: 80}
+  m_LocalPosition: {x: 0, y: 0, z: 100}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 2, y: 1, z: 2}
+  m_LocalScale: {x: 2, y: 1.5, z: 2}
 --- !u &23
 MonoBehaviour:
   m_Name: StationDoor
@@ -215,9 +215,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: CabinInterior
 --- !u!4 &25
 Transform:
-  m_Name: EnemySpawn
+  m_Name: EnemySpawnArea
   m_Father: {fileID: 10}
-  m_LocalPosition: {x: 50, y: 1, z: 20}
+  m_LocalPosition: {x: 60, y: 1, z: 30}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
 --- !u &26
@@ -230,7 +230,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: PlayerStart
 --- !u!4 &28
 Transform:
-  m_Name: LightProbe
+  m_Name: LightProbeGroup
   m_Father: {fileID: 0}
   m_LocalPosition: {x: 0, y: 5, z: 0}
   m_LocalRotation: {w: 1, x: 0, y: 0, z: 0}
