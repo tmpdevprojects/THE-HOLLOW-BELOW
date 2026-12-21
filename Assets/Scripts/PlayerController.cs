@@ -8,7 +8,8 @@ public class PlayerController : MonoBehaviour
     public float walkSpeed = 4.0f;
     public float sprintSpeed = 8.5f;
     public float crouchSpeed = 2.0f;
-    public float jumpHeight = 1.8f;
+    public float jumpHeight = 2.2f;
+    public float jumpCooldown = 0.3f;
     public float gravity = -15.0f;
 
     [Header("Look Settings")]
@@ -37,10 +38,15 @@ public class PlayerController : MonoBehaviour
     public float groundDistance = 0.4f;
     public LayerMask groundMask;
 
+    [Header("Jump Settings")]
+    public AnimationCurve jumpCurve = AnimationCurve.EaseInOut(0, 0, 1, 1);
+    public LayerMask jumpableLayer;
+
     private CharacterController characterController;
     private float verticalVelocity;
     private float nextFootstepTime;
     private float nextSprintTime;
+    private float lastJumpTime;
     private Camera playerCamera;
     private Vector2 moveInput;
     private Vector2 lookInput;
@@ -48,6 +54,7 @@ public class PlayerController : MonoBehaviour
     private bool isCrouching;
     private AudioSource audioSource;
     private int lastSurfaceType = -1;
+    private bool canJump = true;
 
     private void Awake()
     {
@@ -122,7 +129,7 @@ public class PlayerController : MonoBehaviour
         Vector3 move = moveInput * currentSpeed * Time.deltaTime;
         characterController.Move(move * Time.deltaTime);
 
-        // Apply gravity
+        // Apply gravity when not grounded
         if (!characterController.isGrounded)
         {
             verticalVelocity += gravity * Time.deltaTime;
@@ -131,15 +138,84 @@ public class PlayerController : MonoBehaviour
         else
         {
             verticalVelocity = -0.5f; // Small push to keep grounded
+            // Surface type detection for footstep audio
+            DetectSurfaceType();
+        }
+    }
+
+    private void DetectSurfaceType()
+    {
+        // Simple ground normal-based surface detection
+        // In a full project, this would use the ground hit normal
+        // For now, use a basic raycast down to check terrain tag
+        RaycastHit hit;
+        if (Physics.Raycast(groundCheck.position, Vector3.down, out hit, groundDistance + 1f, groundMask))
+        {
+            // Try to determine surface from tag or material
+            // This would be expanded with proper surface detection
+            lastSurfaceType = CalculateSurfaceIndex(hit.collider);
+        }
+    }
+
+    private int CalculateSurfaceIndex(Collider hit)
+    {
+        if (hit == null) return 0; // default gravel
+
+        string tag = hit.tag;
+        // Simple surface type mapping based on tags
+        switch (tag.ToLower())
+        {
+            case "gravel":
+                return 0;
+            case "concrete":
+                return 1;
+            case "wood":
+                return 2;
+            case "metal":
+                return 3;
+            case "leaves":
+                return 4;
+            case "ice":
+                return 5;
+            default:
+                // Check material name for common surfaces
+                string material = hit.material != null ? hit.material.name.ToLower() : "";
+                if (material.Contains("gravel") || material.Contains("stone")) return 0;
+                if (material.Contains("wood") || material.Contains("plank")) return 2;
+                if (material.Contains("metal") || material.Contains("steel")) return 3;
+                if (material.Contains("leaf") || material.Contains("foliage")) return 4;
+                if (material.Contains("ice") || material.Contains("snow")) return 5;
+                return 0; // default gravel
         }
     }
 
     private void HandleJump()
     {
-        if (Input.GetKeyDown(KeyCode.Space) && characterController.isGrounded)
+        // Check if can jump (grounded + cooldown met)
+        bool isGrounded = characterController.isGrounded;
+        bool canJumpNow = isGrounded && canJump && Time.time >= lastJumpTime + jumpCooldown;
+
+        if (canJumpNow)
         {
+            // Jump upward with curve-based height
             verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            lastJumpTime = Time.time;
+            canJump = false;
+
+            // Reset jump readiness after short cooldown
+            Invoke("AllowJump", jumpCooldown);
+
+            // Play footstep-adjacent landing prep audio optionally
+            if (audioSource != null)
+            {
+                // Could play a small jump sound here
+            }
         }
+    }
+
+    private void AllowJump()
+    {
+        canJump = true;
     }
 
     private void HandleSprint()

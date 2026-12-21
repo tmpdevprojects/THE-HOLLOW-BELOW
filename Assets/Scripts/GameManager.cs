@@ -28,6 +28,9 @@ public class GameManager : MonoBehaviour
     [Header("Audio Manager Reference")]
     public AudioManager audioManager;
 
+    [Header("Player Controller Reference")]
+    public GameObject playerControllerObject;
+
     private InputActionMap playerActions;
     private Camera playerCamera;
     private float currentHealth;
@@ -170,10 +173,15 @@ public class GameManager : MonoBehaviour
             // Sprint handled in player controller
         }
 
-        // Jump
-        if (playerActions["space"].pressed && IsGrounded())
+        // Jump - handled by PlayerController component
+        if (playerActions["space"].pressed)
         {
-            // Jump - would be handled by player controller
+            // PlayerController handles the actual jump logic
+            // Just verify player is grounded for jump input
+            if (IsGrounded())
+            {
+                // Request jump from player controller via message or direct reference
+            }
         }
 
         // Interact / Open Trunk
@@ -239,7 +247,13 @@ public class GameManager : MonoBehaviour
 
     private bool IsGrounded()
     {
-        // Simple ground check - would use character controller in real project
+        // Check the player controller's CharacterController for grounding state
+        if (playerControllerObject != null)
+        {
+            var cc = playerControllerObject.GetComponent<CharacterController>();
+            if (cc != null)
+                return cc.isGrounded;
+        }
         return true; // simplified
     }
 

@@ -192,7 +192,9 @@ export class Player {
     if (this.hiding) { this.exitHide(); return; }
     if (!this.grounded || this.crouching) return;
     if (this.stamina < 6) return;
-    this.vy = 4.4; this.grounded = false;
+    // Stronger jump to hurdle crates and obstacles
+    // vy^2/(2g) with g=17: vy=9.5 -> ~2.66m max height, clears 1.5m crates
+    this.vy = 9.5; this.grounded = false;
     this.stamina = Math.max(0, this.stamina - 6);
     this.game.audio.sfx('step_concrete_1', { volume: 0.3, rate: 0.8 });
   }
