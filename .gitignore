@@ -1,0 +1,14 @@
+# Unity generated/editor artifacts
+Library/
+Temp/
+Obj/
+Logs/
+.vs/
+.vscode/
+
+# Unity-generated solution files
+*.sln
+*.csproj
+
+# macOS
+.DS_Store

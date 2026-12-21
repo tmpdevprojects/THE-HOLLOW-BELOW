@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "com.unity.modules.core": "1.10.0",
+    "com.unity.modules.inputsystem": "1.7.0",
+    "com.unity.modules.unityengine": "6.0.0",
+    "com.unity.modules.ai": "1.2.0",
+    "com.unity.modules.physics": "4.1.0",
+    "com.unity.modules.animation": "1.2.0",
+    "com.unity.modules.uielements": "1.1.0",
+    "com.unity.modules.text": "1.2.0",
+    "com.unity.modules.rendering": "1.1.0",
+    "com.unity.modules.shadergraph": "1.0.0"
+  }
+}
