@@ -1,3 +1,6 @@
+# Node
+node_modules/
+
 # Unity generated/editor artifacts
 Library/
 Temp/
@@ -12,3 +15,5 @@ Logs/
 
 # macOS
 .DS_Store
+*.log
+/release/
